@@ -1,0 +1,12 @@
+# Backend Google Apps Script (hanya untuk disalin ke script.google.com, jangan di-deploy ke GitHub Pages)
+gas-backend/
+*.gs
+
+# Arsip referensi desain lokal
+stitch_navisos_social_welfare_platform/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/

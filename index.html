@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>NaviSos — Navigasi Sosial Kecamatan Mataraman</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet & MarkerCluster -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
+  <!-- Design System -->
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- ======================================================================
+       VIEW 1: LOGIN SCREEN (Clean 1:1 Split-Card)
+       ====================================================================== -->
+  <section id="view-login" class="login-page">
+    <div class="login-blob-1" aria-hidden="true"></div>
+    <div class="login-blob-2" aria-hidden="true"></div>
+
+    <button id="login-theme-toggle" class="btn-icon login-theme-float" type="button" aria-label="Ganti Tema Terang atau Gelap">
+      <i data-lucide="moon" style="width:18px;height:18px;"></i>
+    </button>
+
+    <div class="login-card">
+      <div class="login-form-panel">
+        <div class="login-brand">
+          <div class="brand-logo-box" id="login-logo-box">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#6D28D9"/>
+              <circle cx="12" cy="9" r="3" fill="#14B8A6"/>
+            </svg>
+          </div>
+          <div>
+            <div class="login-brand-title" id="login-app-name">NaviSos</div>
+            <div class="login-brand-sub" id="login-app-subtitle">Navigasi Sosial Kecamatan Mataraman</div>
+          </div>
+        </div>
+
+        <h1 class="login-heading">Login</h1>
+        <p class="login-desc">Masuk menggunakan akun Admin Kecamatan atau Petugas 15 Desa.</p>
+
+        <form id="login-form" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="login-username">Username / Akun Petugas</label>
+            <div class="input-icon-wrap">
+              <i data-lucide="user" class="input-leading"></i>
+              <input id="login-username" name="username" type="text" class="form-control has-leading" placeholder="Masukkan username Anda" autocomplete="username" required />
+            </div>
+            <span class="field-error" id="err-login-username"></span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="login-password">Kata Sandi</label>
+            <div class="input-icon-wrap">
+              <i data-lucide="lock" class="input-leading"></i>
+              <input id="login-password" name="password" type="password" class="form-control has-leading has-trailing" placeholder="Masukkan kata sandi" autocomplete="current-password" required />
+              <button type="button" id="toggle-login-password" class="input-trailing-btn" aria-label="Tampilkan atau sembunyikan kata sandi">
+                <i data-lucide="eye" style="width:18px;height:18px;"></i>
+              </button>
+            </div>
+            <span class="field-error" id="err-login-password"></span>
+          </div>
+
+          <button type="submit" id="btn-login-submit" class="btn btn-primary" style="width:100%; min-height:44px; margin-top:8px;">
+            <span>LOGIN</span>
+          </button>
+        </form>
+      </div>
+
+      <div class="login-visual-panel">
+        <svg class="login-topo-bg" viewBox="0 0 400 480" fill="none" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M-40 80C60 40 120 140 220 90C320 40 360 110 440 70" stroke="currentColor" stroke-dasharray="4 4" stroke-width="1.5"/>
+          <path d="M-40 180C80 130 140 230 250 175C340 130 380 200 440 160" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M-40 290C50 250 150 340 260 280C350 230 390 300 440 260" stroke="currentColor" stroke-dasharray="6 4" stroke-width="1.5"/>
+          <path d="M-40 390C70 350 160 430 270 380C360 340 400 400 440 370" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+
+        <div class="login-preview-widget" aria-hidden="true">
+          <div class="login-mini-card">
+            <div class="login-mini-grid">
+              <div class="login-mini-tile">
+                <svg width="110" height="52" viewBox="0 0 120 60" fill="none">
+                  <path d="M8 46C28 32 45 20 65 28C85 36 100 14 114 10" stroke="#6D28D9" stroke-opacity="0.35" stroke-dasharray="4 3" stroke-width="2.5" stroke-linecap="round"/>
+                  <path d="M12 16L38 34L70 24L104 42" stroke="#6D28D9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="38" cy="34" r="4" fill="#6D28D9"/>
+                  <circle cx="70" cy="24" r="4" fill="#14B8A6"/>
+                  <circle cx="104" cy="42" r="4" fill="#6D28D9"/>
+                </svg>
+              </div>
+              <div class="login-mini-tile">
+                <div class="login-mini-bars">
+                  <span style="height:18px;background:#A7F3D0;"></span>
+                  <span style="height:30px;background:#14B8A6;"></span>
+                  <span style="height:22px;background:#DDD6FE;"></span>
+                  <span style="height:38px;background:#6D28D9;"></span>
+                </div>
+              </div>
+            </div>
+            <div class="login-mini-chips">
+              <div class="login-mini-chip"></div>
+              <div class="login-mini-chip"></div>
+              <div class="login-mini-chip active"></div>
+            </div>
+          </div>
+          <div class="login-floating-pill">
+            <div style="width:28px;height:28px;border-radius:50%;background:#F3F0FF;color:#6D28D9;display:flex;align-items:center;justify-content:center;">
+              <i data-lucide="navigation" style="width:14px;height:14px;"></i>
+            </div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:5px;">
+              <div style="height:6px;width:100%;border-radius:99px;background:#1E1B4B;"></div>
+              <div style="height:4px;width:65%;border-radius:99px;background:#CBD5E1;"></div>
+            </div>
+          </div>
+        </div>
+
+        <h2 class="login-visual-title">Pemetaan &amp; Layanan Sosial Terpadu</h2>
+        <p class="login-visual-sub">Pantau sebaran penerima layanan sosial di 15 Desa Kecamatan Mataraman secara cepat dan akurat.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       VIEW 2: APPLICATION SHELL
+       ====================================================================== -->
+  <div id="view-app" class="app-shell hidden">
+    <!-- Left Sidebar -->
+    <aside class="sidebar" aria-label="Navigasi Utama">
+      <div class="sidebar-top">
+        <div class="sidebar-brand">
+          <div class="brand-logo-box" id="sidebar-logo-box" style="width:36px;height:36px;border-radius:10px;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#6D28D9"/>
+              <circle cx="12" cy="9" r="3" fill="#14B8A6"/>
+            </svg>
+          </div>
+          <div style="min-width:0;">
+            <div class="sidebar-brand-name" id="sidebar-app-name">NaviSos</div>
+            <div class="sidebar-brand-sub" id="sidebar-app-subtitle">Kecamatan Mataraman</div>
+          </div>
+        </div>
+
+        <nav class="sidebar-nav">
+          <div>
+            <div class="nav-group-label">Utama</div>
+            <div class="nav-list">
+              <button type="button" class="nav-link active" data-nav="dashboard">
+                <i data-lucide="layout-dashboard"></i><span>Dashboard</span>
+              </button>
+              <button type="button" class="nav-link" data-nav="peta">
+                <i data-lucide="map"></i><span>Peta Sebaran</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div class="nav-group-label">Data &amp; Peta</div>
+            <div class="nav-list">
+              <button type="button" class="nav-link" data-nav="data">
+                <i data-lucide="users"></i><span>Data PPKS</span>
+              </button>
+              <button type="button" class="nav-link" data-nav="input">
+                <i data-lucide="plus-circle"></i><span>Input Data</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div class="nav-group-label">Sistem</div>
+            <div class="nav-list">
+              <button type="button" class="nav-link" data-nav="master">
+                <i data-lucide="database"></i><span>Master Referensi</span>
+              </button>
+              <button type="button" class="nav-link" data-nav="log">
+                <i data-lucide="history"></i><span>Log Aktivitas</span>
+              </button>
+              <button type="button" class="nav-link" id="nav-pengaturan" data-nav="pengaturan" data-kecamatan-only="true">
+                <i data-lucide="settings"></i><span>Pengaturan</span>
+              </button>
+            </div>
+          </div>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="profile-card">
+          <div class="profile-card-head">
+            <div class="avatar-circle" id="sidebar-avatar">AK</div>
+            <div class="profile-meta">
+              <div class="profile-name" id="sidebar-user-name">Admin Kecamatan</div>
+              <div class="profile-role" id="sidebar-user-role">Kecamatan Mataraman</div>
+            </div>
+          </div>
+          <div class="profile-actions">
+            <button type="button" id="sidebar-btn-pengaturan" class="btn btn-outline" data-nav="pengaturan" data-kecamatan-only="true">Pengaturan</button>
+            <button type="button" id="sidebar-btn-logout" class="btn btn-danger-soft">Keluar</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="mobile-brand-mini">
+            <div class="brand-logo-box" style="width:34px;height:34px;border-radius:9px;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#6D28D9"/>
+                <circle cx="12" cy="9" r="3" fill="#14B8A6"/>
+              </svg>
+            </div>
+          </div>
+          <div class="search-box">
+            <i data-lucide="search"></i>
+            <input id="global-search" type="search" class="search-input" placeholder="Cari nama warga atau jenis PPKS..." aria-label="Pencarian cepat data PPKS" />
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <span id="topbar-scope-pill" class="pill-badge pill-violet hide-mobile">Kecamatan Mataraman • 15 Desa</span>
+          <span id="sync-status-pill" class="pill-badge pill-mint hide-mobile">
+            <span class="pill-dot"></span>
+            <span id="sync-status-text">Tersinkron</span>
+          </span>
+          <button type="button" id="btn-refresh-sync" class="btn-icon" aria-label="Sinkronkan ulang data">
+            <i data-lucide="refresh-cw" style="width:17px;height:17px;"></i>
+          </button>
+          <button type="button" id="theme-toggle" class="btn-icon" aria-label="Ganti Tema Terang atau Gelap">
+            <i data-lucide="moon" style="width:17px;height:17px;"></i>
+          </button>
+          <button type="button" id="topbar-avatar-btn" class="avatar-circle" style="border:none;cursor:pointer;" aria-label="Profil Petugas">AK</button>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <!-- ================================================================
+             SECTION 1: DASHBOARD
+             ================================================================ -->
+        <section id="section-dashboard" class="spa-section active">
+          <!-- Hero KPI Banner -->
+          <div class="card">
+            <div class="hero-header">
+              <div>
+                <h1 class="card-title" style="font-size:18px;">Distribusi &amp; Ringkasan PPKS</h1>
+                <p class="card-subtitle" id="dash-scope-subtitle">Pemantauan data kesejahteraan sosial real-time wilayah cakupan</p>
+              </div>
+              <div class="insight-pill">
+                <i data-lucide="sparkles" style="width:16px;height:16px;flex-shrink:0;"></i>
+                <span id="ai-insight-text">Memuat ringkasan analitik wilayah...</span>
+              </div>
+            </div>
+
+            <div class="kpi-grid-5" id="dash-kpi-grid">
+              <div class="kpi-sub-card">
+                <div class="kpi-sub-head">
+                  <span>Total Warga PPKS</span>
+                  <span class="kpi-sub-icon"><i data-lucide="users" style="width:15px;height:15px;"></i></span>
+                </div>
+                <div>
+                  <div class="kpi-sub-value tabular-nums" id="kpi-total">0</div>
+                  <div class="kpi-sub-caption">Terdata aktif</div>
+                </div>
+              </div>
+
+              <div class="kpi-sub-card">
+                <div class="kpi-sub-head">
+                  <span>Kelompok Anak</span>
+                  <span class="kpi-sub-icon" style="background:var(--bg-tint);color:var(--primary);"><i data-lucide="baby" style="width:15px;height:15px;"></i></span>
+                </div>
+                <div>
+                  <div class="kpi-sub-value violet tabular-nums"><span id="kpi-anak">0</span> <span class="kpi-pct" id="kpi-anak-pct">(0%)</span></div>
+                  <div class="kpi-sub-caption">7 kategori anak</div>
+                </div>
+              </div>
+
+              <div class="kpi-sub-card">
+                <div class="kpi-sub-head">
+                  <span>Lansia &amp; Disabilitas</span>
+                  <span class="kpi-sub-icon" style="background:var(--secondary-soft);color:var(--secondary-text);"><i data-lucide="heart-handshake" style="width:15px;height:15px;"></i></span>
+                </div>
+                <div>
+                  <div class="kpi-sub-value mint tabular-nums"><span id="kpi-lansia">0</span> <span class="kpi-pct" id="kpi-lansia-pct">(0%)</span></div>
+                  <div class="kpi-sub-caption">2 kategori prioritas</div>
+                </div>
+              </div>
+
+              <div class="kpi-sub-card">
+                <div class="kpi-sub-head">
+                  <span>Ketunaan Sosial</span>
+                  <span class="kpi-sub-icon"><i data-lucide="shield-alert" style="width:15px;height:15px;"></i></span>
+                </div>
+                <div>
+                  <div class="kpi-sub-value tabular-nums"><span id="kpi-ketunaan">0</span> <span class="kpi-pct" id="kpi-ketunaan-pct" style="color:var(--text-muted);">(0%)</span></div>
+                  <div class="kpi-sub-caption">11 kategori sosial</div>
+                </div>
+              </div>
+
+              <div class="kpi-sub-card">
+                <div class="kpi-sub-head">
+                  <span>Rentan &amp; Bencana</span>
+                  <span class="kpi-sub-icon"><i data-lucide="home" style="width:15px;height:15px;"></i></span>
+                </div>
+                <div>
+                  <div class="kpi-sub-value tabular-nums"><span id="kpi-rentan">0</span> <span class="kpi-pct" id="kpi-rentan-pct" style="color:var(--text-muted);">(0%)</span></div>
+                  <div class="kpi-sub-caption">6 kategori keluarga</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Middle Row: 3 Chart Cards -->
+          <div class="charts-grid-3">
+            <div class="card card-hover">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Kelompok PPKS</h2>
+                  <p class="card-subtitle">Proporsi 4 klaster utama</p>
+                </div>
+                <span class="badge badge-neutral">Tervalidasi</span>
+              </div>
+              <div class="donut-layout">
+                <div class="donut-wrap">
+                  <canvas id="chart-donut-kelompok"></canvas>
+                  <div class="donut-center">
+                    <span class="donut-center-val tabular-nums" id="donut-total-val">0</span>
+                    <span class="donut-center-lbl">Warga</span>
+                  </div>
+                </div>
+                <div class="donut-legend" id="donut-legend-list"></div>
+              </div>
+            </div>
+
+            <div class="card card-hover">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Cakupan Program Bantuan</h2>
+                  <p class="card-subtitle">Penerima aktif per program</p>
+                </div>
+                <span class="badge badge-violet">7 Program</span>
+              </div>
+              <div class="chart-box">
+                <canvas id="chart-bar-bantuan"></canvas>
+              </div>
+            </div>
+
+            <div class="card card-hover">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title" id="area-chart-title">Sebaran per 15 Desa</h2>
+                  <p class="card-subtitle" id="area-chart-subtitle">Perbandingan PPKS &amp; penerima bantuan</p>
+                </div>
+                <span class="badge badge-mint" id="area-chart-badge">Wilayah</span>
+              </div>
+              <div class="chart-box">
+                <canvas id="chart-area-sebaran"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Row: Map Preview + Program Summary -->
+          <div class="dashboard-bottom-grid">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Sebaran Lokasi PPKS</h2>
+                  <p class="card-subtitle">Titik koordinat terverifikasi di peta</p>
+                </div>
+                <button type="button" class="btn btn-soft btn-sm" data-nav="peta">
+                  <i data-lucide="external-link" style="width:15px;height:15px;"></i>
+                  <span>Buka Peta</span>
+                </button>
+              </div>
+              <div class="preview-map-wrap">
+                <div id="dashboard-preview-map"></div>
+                <div class="map-overlay-stat">
+                  <div class="mini-stat-icon"><i data-lucide="map-pin" style="width:17px;height:17px;"></i></div>
+                  <div>
+                    <div class="font-display tabular-nums" style="font-size:20px;font-weight:700;" id="dash-mapped-count">0</div>
+                    <div style="font-size:11.5px;color:var(--text-muted);">Total Titik Terpetakan</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+              <div class="card-head" style="margin-bottom:4px;">
+                <div>
+                  <h2 class="card-title">Sebaran Program Bantuan</h2>
+                  <p class="card-subtitle">Program prioritas aktif</p>
+                </div>
+              </div>
+              <div class="program-list" id="dash-program-list"></div>
+              <button type="button" class="btn btn-soft" style="width:100%;" data-nav="data">
+                <span>Lihat Semua Data PPKS</span>
+                <i data-lucide="arrow-right" style="width:16px;height:16px;"></i>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             SECTION 2: PETA SEBARAN
+             ================================================================ -->
+        <section id="section-peta" class="spa-section">
+          <div class="toolbar-card">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+              <div class="segmented-control" role="group" aria-label="Pilih Layer Peta">
+                <button type="button" id="btn-layer-osm" class="seg-btn active">
+                  <i data-lucide="map" style="width:15px;height:15px;"></i><span>Peta Jalan (OSM)</span>
+                </button>
+                <button type="button" id="btn-layer-sat" class="seg-btn">
+                  <i data-lucide="satellite" style="width:15px;height:15px;"></i><span>Satelit (Esri)</span>
+                </button>
+              </div>
+
+              <div class="segmented-control" id="map-mode-wrapper">
+                <button type="button" id="btn-map-all" class="seg-btn seg-btn-soft active">Seluruh Kecamatan</button>
+                <select id="map-select-desa" class="form-control" style="min-height:34px;width:auto;border:none;background:transparent;font-size:12.5px;font-weight:600;padding:4px 26px 4px 10px;" aria-label="Pilih Desa di Peta">
+                  <option value="">Per Desa (15 Desa)</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+              <select id="map-filter-kelompok" class="form-control" style="min-height:38px;width:auto;min-width:170px;" aria-label="Filter Kelompok PPKS di Peta">
+                <option value="">Semua Kelompok PPKS</option>
+              </select>
+              <select id="map-filter-bantuan" class="form-control" style="min-height:38px;width:auto;min-width:160px;" aria-label="Filter Program Bantuan di Peta">
+                <option value="">Semua Bantuan</option>
+              </select>
+              <button type="button" id="btn-map-reset" class="btn btn-outline btn-sm">
+                <i data-lucide="rotate-ccw" style="width:14px;height:14px;"></i><span>Reset</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="full-map-container">
+            <div id="main-map"></div>
+            <div class="map-floating-status">
+              <span class="pill-dot" style="color:var(--secondary);"></span>
+              <span id="main-map-status">Menampilkan 0 Titik PPKS</span>
+            </div>
+            <div class="map-floating-legend">
+              <div style="font-weight:700;font-size:11.5px;color:var(--text-muted);text-transform:uppercase;">Legenda Klaster</div>
+              <div style="display:flex;align-items:center;gap:8px;"><span class="legend-dot" style="background:#6D28D9;"></span><span>Anak &amp; Rentan</span></div>
+              <div style="display:flex;align-items:center;gap:8px;"><span class="legend-dot" style="background:#14B8A6;"></span><span>Lansia &amp; Disabilitas</span></div>
+              <div style="display:flex;align-items:center;gap:8px;"><span class="legend-dot" style="background:#F59E0B;"></span><span>Ketunaan Sosial</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             SECTION 3: DATA PPKS (TABEL & EKSPOR)
+             ================================================================ -->
+        <section id="section-data" class="spa-section">
+          <div class="page-header">
+            <div>
+              <div class="page-eyebrow">Database Terpadu • <span id="data-eyebrow-scope">Kecamatan Mataraman</span></div>
+              <h1 class="page-title">Data Master PPKS</h1>
+            </div>
+            <div class="header-metrics">
+              <div class="mini-stat-card">
+                <div class="mini-stat-icon"><i data-lucide="shield-check" style="width:18px;height:18px;"></i></div>
+                <div>
+                  <div style="font-size:11px;color:var(--text-muted);">Total Terverifikasi</div>
+                  <div class="font-display tabular-nums" style="font-weight:700;" id="data-stat-total">0 Jiwa</div>
+                </div>
+              </div>
+              <div class="mini-stat-card">
+                <div class="mini-stat-icon mint"><i data-lucide="map-pin" style="width:18px;height:18px;"></i></div>
+                <div>
+                  <div style="font-size:11px;color:var(--text-muted);">Cakupan Wilayah</div>
+                  <div class="font-display" style="font-weight:700;" id="data-stat-scope">15 Desa</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="toolbar-card">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;flex:1;">
+              <div class="search-box" style="max-width:260px;">
+                <i data-lucide="search"></i>
+                <input id="data-search" type="search" class="search-input" placeholder="Cari nama, alamat, atau ID..." aria-label="Cari data tabel PPKS" />
+              </div>
+              <select id="data-filter-desa" class="form-control" style="width:auto;min-width:155px;" aria-label="Filter Desa">
+                <option value="">Semua Desa</option>
+              </select>
+              <select id="data-filter-kelompok" class="form-control" style="width:auto;min-width:185px;" aria-label="Filter Kelompok PPKS">
+                <option value="">Semua Kelompok PPKS</option>
+              </select>
+              <select id="data-filter-bantuan" class="form-control" style="width:auto;min-width:155px;" aria-label="Filter Program Bantuan">
+                <option value="">Semua Bantuan</option>
+              </select>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="dropdown-wrap">
+                <button type="button" id="btn-export-toggle" class="btn btn-soft" aria-expanded="false">
+                  <i data-lucide="download" style="width:16px;height:16px;"></i>
+                  <span>Ekspor Data</span>
+                  <i data-lucide="chevron-down" style="width:15px;height:15px;"></i>
+                </button>
+                <div id="export-dropdown" class="dropdown-menu" role="menu">
+                  <button type="button" class="dropdown-item" data-export="xlsx">
+                    <i data-lucide="file-spreadsheet" style="width:16px;height:16px;color:var(--secondary-text);"></i>
+                    <span>Excel (.xlsx)</span>
+                  </button>
+                  <button type="button" class="dropdown-item" data-export="csv">
+                    <i data-lucide="file-text" style="width:16px;height:16px;color:var(--primary);"></i>
+                    <span>CSV (.csv)</span>
+                  </button>
+                  <button type="button" class="dropdown-item" data-export="pdf">
+                    <i data-lucide="file-check" style="width:16px;height:16px;color:var(--danger);"></i>
+                    <span>Pratinjau &amp; Unduh PDF</span>
+                  </button>
+                </div>
+              </div>
+
+              <button type="button" id="btn-add-ppks" class="btn btn-primary">
+                <i data-lucide="plus" style="width:16px;height:16px;"></i>
+                <span>Tambah Data</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-wrap">
+              <table class="navisos-table" aria-label="Tabel Data Master PPKS">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Warga &amp; Alamat</th>
+                    <th>Desa / RT</th>
+                    <th>Klasifikasi PPKS</th>
+                    <th>Bantuan</th>
+                    <th>Dokumentasi</th>
+                    <th style="text-align:right;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="ppks-table-body"></tbody>
+              </table>
+            </div>
+
+            <div id="ppks-empty-state" class="empty-state hidden">
+              <div class="empty-state-icon"><i data-lucide="folder-open" style="width:28px;height:28px;"></i></div>
+              <h3 class="card-title">Belum Ada Data PPKS</h3>
+              <p class="card-subtitle" style="max-width:360px;">Tidak ada data warga yang sesuai filter saat ini. Tambahkan pendataan baru atau reset filter.</p>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-empty-add">
+                <i data-lucide="plus" style="width:15px;height:15px;"></i><span>Tambah Warga Baru</span>
+              </button>
+            </div>
+
+            <div class="pagination-bar" id="ppks-pagination">
+              <span id="ppks-page-info" style="font-size:12.5px;color:var(--text-muted);">Menampilkan 0 data</span>
+              <div class="page-pills" id="ppks-page-pills"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             SECTION 4: INPUT / EDIT DATA PPKS
+             ================================================================ -->
+        <section id="section-input" class="spa-section">
+          <div class="page-header">
+            <div>
+              <div class="page-eyebrow">Data &amp; Peta / Formulir PPKS</div>
+              <h1 class="page-title" id="form-page-title">Tambah Data PPKS</h1>
+            </div>
+            <button type="button" class="btn btn-outline" data-nav="data">
+              <i data-lucide="arrow-left" style="width:16px;height:16px;"></i>
+              <span>Kembali ke Tabel</span>
+            </button>
+          </div>
+
+          <form id="ppks-form" novalidate style="display:flex;flex-direction:column;gap:20px;">
+            <input type="hidden" id="inp-id-ppks" value="" />
+
+            <div class="form-grid-2">
+              <!-- Left Card: Identitas & Domisili -->
+              <div class="card">
+                <div class="form-section-head">
+                  <div class="mini-stat-icon"><i data-lucide="id-card" style="width:18px;height:18px;"></i></div>
+                  <div>
+                    <h2 class="card-title">Identitas &amp; Domisili</h2>
+                    <p class="card-subtitle">Informasi kependudukan dan alamat tempat tinggal warga</p>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="inp-desa">Desa <span style="color:var(--danger);">*</span></label>
+                  <select id="inp-desa" class="form-control" required>
+                    <option value="">Pilih Desa di Kecamatan Mataraman...</option>
+                  </select>
+                  <span class="field-error" id="err-inp-desa"></span>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="inp-nama">Nama Lengkap <span style="color:var(--danger);">*</span></label>
+                  <input id="inp-nama" type="text" class="form-control" placeholder="Masukkan nama lengkap sesuai KTP/KK" required />
+                  <span class="field-error" id="err-inp-nama"></span>
+                </div>
+
+                <div class="form-group">
+                  <div class="form-label">
+                    <label for="inp-nik">NIK (16 Digit)</label>
+                    <span class="badge badge-mint">
+                      <i data-lucide="lock" style="width:12px;height:12px;"></i>
+                      <span>Tersimpan SHA-256; kosongkan saat Edit jika tidak diubah</span>
+                    </span>
+                  </div>
+                  <input id="inp-nik" type="text" inputmode="numeric" maxlength="16" class="form-control" placeholder="Contoh: 6303061205800001" />
+                  <span class="field-error" id="err-inp-nik"></span>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                  <div class="form-group">
+                    <label class="form-label" for="inp-tempat-lahir">Tempat Lahir</label>
+                    <input id="inp-tempat-lahir" type="text" class="form-control" placeholder="Contoh: Martapura" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="inp-tanggal-lahir">Tanggal Lahir</label>
+                    <input id="inp-tanggal-lahir" type="date" class="form-control" />
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="inp-alamat">Alamat Lengkap <span style="color:var(--danger);">*</span></label>
+                  <textarea id="inp-alamat" rows="3" class="form-control" placeholder="Jalan, gang, atau patokan rumah warga..." required></textarea>
+                  <span class="field-error" id="err-inp-alamat"></span>
+                </div>
+
+                <div class="form-group" style="max-width:200px;margin-bottom:0;">
+                  <label class="form-label" for="inp-rt">RT (3 Digit, mis. 001)</label>
+                  <input id="inp-rt" type="text" inputmode="numeric" maxlength="3" class="form-control" placeholder="001" />
+                </div>
+              </div>
+
+              <!-- Right Card: Klasifikasi, Bantuan, Lokasi & Foto -->
+              <div class="card">
+                <div class="form-section-head">
+                  <div class="mini-stat-icon"><i data-lucide="layers" style="width:18px;height:18px;"></i></div>
+                  <div>
+                    <h2 class="card-title">Klasifikasi, Bantuan, Lokasi &amp; Foto</h2>
+                    <p class="card-subtitle">Kategori PPKS, riwayat bantuan, koordinat GPS, dan dokumentasi</p>
+                  </div>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                  <div class="form-group">
+                    <label class="form-label" for="inp-kelompok">Kelompok PPKS <span style="color:var(--danger);">*</span></label>
+                    <select id="inp-kelompok" class="form-control" required>
+                      <option value="">Pilih Kelompok...</option>
+                    </select>
+                    <span class="field-error" id="err-inp-kelompok"></span>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="inp-jenis">Jenis PPKS <span style="color:var(--danger);">*</span></label>
+                    <select id="inp-jenis" class="form-control" required>
+                      <option value="">Pilih Kelompok dahulu...</option>
+                    </select>
+                    <span class="field-error" id="err-inp-jenis"></span>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <span class="form-label">Program Bantuan Diterima</span>
+                  <div class="aid-pills-grid" id="inp-bantuan-list"></div>
+                </div>
+
+                <div class="form-group hidden" id="wrap-bantuan-lainnya">
+                  <label class="form-label" for="inp-bantuan-lainnya">Sebutkan Bantuan Lainnya <span style="color:var(--danger);">*</span></label>
+                  <input id="inp-bantuan-lainnya" type="text" class="form-control" placeholder="Contoh: Bantuan Baznas / BLT Desa" />
+                  <span class="field-error" id="err-inp-bantuan-lainnya"></span>
+                </div>
+
+                <div class="form-group">
+                  <div class="form-label">
+                    <span>Titik Koordinat GPS</span>
+                    <button type="button" id="btn-get-gps" class="btn btn-soft btn-sm">
+                      <i data-lucide="locate-fixed" style="width:14px;height:14px;"></i>
+                      <span>Ambil Lokasi GPS Saat Ini</span>
+                    </button>
+                  </div>
+                  <div class="picker-map-box">
+                    <div id="picker-map"></div>
+                  </div>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                  <div class="form-group">
+                    <label class="form-label" for="inp-lat">Latitude</label>
+                    <input id="inp-lat" type="number" step="any" class="form-control tabular-nums" placeholder="-3.32190" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="inp-lng">Longitude</label>
+                    <input id="inp-lng" type="number" step="any" class="form-control tabular-nums" placeholder="114.98765" />
+                  </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" for="inp-foto-file">Foto Dokumentasi</label>
+                  <input id="inp-foto-file" type="file" accept="image/*" class="hidden" />
+                  <div id="photo-dropzone" class="photo-dropzone" tabindex="0" role="button" aria-label="Klik atau seret foto dokumentasi ke sini">
+                    <div style="display:inline-flex;width:40px;height:40px;border-radius:12px;background:var(--bg-tint);color:var(--primary);align-items:center;justify-content:center;margin-bottom:8px;">
+                      <i data-lucide="upload-cloud" style="width:20px;height:20px;"></i>
+                    </div>
+                    <div style="font-weight:600;font-size:13px;">Klik atau seret foto ke sini</div>
+                    <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Maks. lebar 800px, kompresi JPEG otomatis</div>
+                  </div>
+                  <div id="photo-preview-box" class="photo-preview-box hidden">
+                    <img id="photo-preview-img" alt="Pratinjau foto dokumentasi warga" src="" />
+                    <button type="button" id="btn-remove-photo" class="btn btn-danger btn-sm" style="position:absolute;top:10px;right:10px;">
+                      <i data-lucide="trash-2" style="width:14px;height:14px;"></i><span>Hapus Foto</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-sticky-footer">
+              <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-muted);">
+                <i data-lucide="shield-check" style="width:16px;height:16px;color:var(--primary);"></i>
+                <span>Pastikan data telah diverifikasi sebelum disimpan ke Google Sheets.</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <button type="button" id="btn-reset-form" class="btn btn-outline">Batal / Reset</button>
+                <button type="submit" id="btn-submit-ppks" class="btn btn-primary">
+                  <i data-lucide="save" style="width:16px;height:16px;"></i>
+                  <span>Simpan Data PPKS</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <!-- ================================================================
+             SECTION 5: MASTER REFERENSI
+             ================================================================ -->
+        <section id="section-master" class="spa-section">
+          <div class="page-header">
+            <div>
+              <div class="page-eyebrow">Referensi Sistem • <span id="master-eyebrow-scope">Kecamatan Mataraman</span></div>
+              <h1 class="page-title">Master Referensi</h1>
+              <p class="page-subtitle">Acuan wilayah administratif, 26 klasifikasi PPKS, dan 7 program bantuan sosial aktif.</p>
+            </div>
+            <div class="header-metrics">
+              <div class="mini-stat-card">
+                <div class="mini-stat-icon"><i data-lucide="building-2" style="width:17px;height:17px;"></i></div>
+                <div>
+                  <div style="font-size:11px;color:var(--text-muted);">Total Desa</div>
+                  <div class="font-display" style="font-weight:700;" id="master-count-desa">15 Wilayah</div>
+                </div>
+              </div>
+              <div class="mini-stat-card">
+                <div class="mini-stat-icon mint"><i data-lucide="list-checks" style="width:17px;height:17px;"></i></div>
+                <div>
+                  <div style="font-size:11px;color:var(--text-muted);">Klasifikasi</div>
+                  <div class="font-display" style="font-weight:700;" id="master-count-ppks">26 Jenis PPKS</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+            <div class="segmented-control" id="master-tabs">
+              <button type="button" class="seg-btn seg-btn-soft active" data-master-tab="DESA">Master 15 Desa</button>
+              <button type="button" class="seg-btn seg-btn-soft" data-master-tab="PPKS">26 Jenis PPKS</button>
+              <button type="button" class="seg-btn seg-btn-soft" data-master-tab="BANTUAN">7 Program Bantuan</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;">
+              <div class="search-box" style="max-width:340px;">
+                <i data-lucide="search"></i>
+                <input id="master-search" type="search" class="search-input" placeholder="Cari kode atau nama referensi..." aria-label="Cari referensi" />
+              </div>
+              <button type="button" id="btn-add-master" class="btn btn-primary" data-kecamatan-only="true">
+                <i data-lucide="plus" style="width:16px;height:16px;"></i><span>Tambah Referensi</span>
+              </button>
+            </div>
+
+            <div class="table-wrap">
+              <table class="navisos-table" aria-label="Tabel Master Referensi">
+                <thead id="master-table-head"></thead>
+                <tbody id="master-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             SECTION 6: LOG AKTIVITAS
+             ================================================================ -->
+        <section id="section-log" class="spa-section">
+          <div class="page-header">
+            <div>
+              <div class="page-eyebrow">Sistem • Keamanan</div>
+              <h1 class="page-title">Log Aktivitas Sistem</h1>
+              <p class="page-subtitle">Rekam jejak kronologis perubahan data dan administrasi wilayah cakupan.</p>
+            </div>
+            <div class="insight-pill">
+              <i data-lucide="shield-check" style="width:16px;height:16px;"></i>
+              <span>Log diaudit otomatis tanpa mencatat NIK mentah</span>
+            </div>
+          </div>
+
+          <div class="kpi-grid-5" style="grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));margin-top:0;">
+            <div class="card" style="padding:16px;">
+              <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Total Log</div>
+              <div class="font-display tabular-nums" style="font-size:26px;font-weight:700;margin-top:6px;" id="log-stat-total">0</div>
+            </div>
+            <div class="card" style="padding:16px;">
+              <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Input &amp; Pembaruan</div>
+              <div class="font-display tabular-nums" style="font-size:26px;font-weight:700;margin-top:6px;color:var(--secondary-text);" id="log-stat-mutasi">0</div>
+            </div>
+            <div class="card" style="padding:16px;">
+              <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Ekspor Laporan</div>
+              <div class="font-display tabular-nums" style="font-size:26px;font-weight:700;margin-top:6px;color:var(--primary);" id="log-stat-ekspor">0</div>
+            </div>
+            <div class="card" style="padding:16px;">
+              <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Wilayah Aktif</div>
+              <div class="font-display tabular-nums" style="font-size:26px;font-weight:700;margin-top:6px;" id="log-stat-desa">15</div>
+            </div>
+          </div>
+
+          <div class="toolbar-card">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;flex:1;">
+              <select id="log-filter-aksi" class="form-control" style="width:auto;min-width:170px;" aria-label="Filter Aksi Log">
+                <option value="">Semua Aksi</option>
+                <option value="SETUP">SETUP</option>
+                <option value="TAMBAH">TAMBAH</option>
+                <option value="EDIT">EDIT</option>
+                <option value="HAPUS">HAPUS</option>
+                <option value="EKSPOR">EKSPOR</option>
+                <option value="ADMIN_USER">ADMIN_USER</option>
+              </select>
+              <select id="log-filter-desa" class="form-control" style="width:auto;min-width:180px;" aria-label="Filter Desa Log">
+                <option value="">Semua Desa</option>
+              </select>
+            </div>
+            <button type="button" id="btn-log-reset" class="btn btn-outline btn-sm">
+              <i data-lucide="rotate-ccw" style="width:14px;height:14px;"></i><span>Reset</span>
+            </button>
+          </div>
+
+          <div class="card">
+            <div class="table-wrap">
+              <table class="navisos-table" aria-label="Tabel Log Aktivitas">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Username</th>
+                    <th>Desa</th>
+                    <th>Aksi</th>
+                    <th>ID PPKS</th>
+                    <th>Keterangan</th>
+                  </tr>
+                </thead>
+                <tbody id="log-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             SECTION 7: PENGATURAN (Khusus ADMIN_KECAMATAN)
+             ================================================================ -->
+        <section id="section-pengaturan" class="spa-section" data-kecamatan-only="true">
+          <div class="page-header">
+            <div>
+              <div class="page-eyebrow">ADMIN_KECAMATAN ONLY • Kecamatan Mataraman</div>
+              <h1 class="page-title">Pengaturan Sistem &amp; Konfigurasi</h1>
+              <p class="page-subtitle">Kelola identitas aplikasi, koordinat pusat peta, integrasi REST API GAS, dan akun petugas.</p>
+            </div>
+            <span class="pill-badge pill-mint">
+              <i data-lucide="shield-check" style="width:15px;height:15px;"></i>
+              <span>Akses Terverifikasi: Admin Kecamatan</span>
+            </span>
+          </div>
+
+          <div class="form-grid-2">
+            <!-- Identitas & Pusat Peta -->
+            <div class="card">
+              <div class="form-section-head">
+                <div class="mini-stat-icon"><i data-lucide="sliders-horizontal" style="width:18px;height:18px;"></i></div>
+                <div>
+                  <h2 class="card-title">Identitas Aplikasi &amp; Pusat Peta</h2>
+                  <p class="card-subtitle">Konfigurasi branding dan koordinat awal Kecamatan</p>
+                </div>
+              </div>
+              <form id="config-form">
+                <div class="form-group">
+                  <label class="form-label" for="cfg-app-name">APP_NAME</label>
+                  <input id="cfg-app-name" type="text" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cfg-app-subtitle">APP_SUBTITLE</label>
+                  <input id="cfg-app-subtitle" type="text" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cfg-logo-url">LOGO_URL (Opsional)</label>
+                  <input id="cfg-logo-url" type="url" class="form-control" placeholder="https://..." />
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                  <div class="form-group">
+                    <label class="form-label" for="cfg-lat">KECAMATAN_LAT</label>
+                    <input id="cfg-lat" type="text" class="form-control tabular-nums" required />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="cfg-lng">KECAMATAN_LNG</label>
+                    <input id="cfg-lng" type="text" class="form-control tabular-nums" required />
+                  </div>
+                </div>
+                <div style="display:flex;justify-content:flex-end;">
+                  <button type="submit" class="btn btn-primary">
+                    <i data-lucide="save" style="width:16px;height:16px;"></i>
+                    <span>Simpan Konfigurasi</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Integrasi Workspace & API -->
+            <div class="card">
+              <div class="form-section-head">
+                <div class="mini-stat-icon mint"><i data-lucide="cloud" style="width:18px;height:18px;"></i></div>
+                <div>
+                  <h2 class="card-title">Integrasi Google Workspace &amp; API</h2>
+                  <p class="card-subtitle">ID Spreadsheet, Drive Root, dan endpoint GAS REST API</p>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <span class="form-label">SPREADSHEET_ID (Read-Only)</span>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <div class="code-box" id="cfg-ss-id" style="flex:1;">-</div>
+                  <button type="button" class="btn btn-soft btn-sm" data-copy-target="cfg-ss-id">Salin</button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <span class="form-label">ROOT_FOLDER_ID (Read-Only)</span>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <div class="code-box" id="cfg-folder-id" style="flex:1;">-</div>
+                  <button type="button" class="btn btn-soft btn-sm" data-copy-target="cfg-folder-id">Salin</button>
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-bottom:0;">
+                <span class="form-label">GAS REST API Endpoint (js/config.js)</span>
+                <div class="code-box" id="cfg-gas-url">-</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Manajemen Akun Pengguna -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Manajemen Akun Petugas</h2>
+                <p class="card-subtitle">Kelola akun Admin Kecamatan dan 15 Admin Desa</p>
+              </div>
+              <button type="button" id="btn-add-user" class="btn btn-primary btn-sm">
+                <i data-lucide="user-plus" style="width:15px;height:15px;"></i><span>Tambah Akun</span>
+              </button>
+            </div>
+            <div class="table-wrap">
+              <table class="navisos-table" aria-label="Tabel Manajemen Akun">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Username</th>
+                    <th>Nama Petugas</th>
+                    <th>Peran</th>
+                    <th>Wilayah Binaan</th>
+                    <th>Status</th>
+                    <th style="text-align:right;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="users-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="mobile-bottom-nav" aria-label="Navigasi Mobile">
+      <button type="button" class="mobile-nav-item active" data-nav="dashboard">
+        <i data-lucide="layout-dashboard" style="width:19px;height:19px;"></i><span>Dashboard</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-nav="peta">
+        <i data-lucide="map" style="width:19px;height:19px;"></i><span>Peta</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-nav="data">
+        <i data-lucide="users" style="width:19px;height:19px;"></i><span>Data</span>
+      </button>
+      <button type="button" class="mobile-nav-item" data-nav="input">
+        <i data-lucide="plus-circle" style="width:19px;height:19px;"></i><span>Input</span>
+      </button>
+      <button type="button" id="btn-mobile-more" class="mobile-nav-item">
+        <i data-lucide="menu" style="width:19px;height:19px;"></i><span>Lainnya</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Mobile Drawer -->
+  <div id="mobile-drawer" class="mobile-drawer" aria-hidden="true">
+    <div class="mobile-drawer-sheet">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+        <strong class="font-display" style="font-size:16px;">Menu Lainnya</strong>
+        <button type="button" id="btn-close-drawer" class="btn-icon" aria-label="Tutup Menu">
+          <i data-lucide="x" style="width:18px;height:18px;"></i>
+        </button>
+      </div>
+      <button type="button" class="nav-link" data-nav="master">
+        <i data-lucide="database"></i><span>Master Referensi</span>
+      </button>
+      <button type="button" class="nav-link" data-nav="log">
+        <i data-lucide="history"></i><span>Log Aktivitas</span>
+      </button>
+      <button type="button" id="mobile-btn-pengaturan" class="nav-link" data-nav="pengaturan" data-kecamatan-only="true">
+        <i data-lucide="settings"></i><span>Pengaturan &amp; Akun</span>
+      </button>
+      <button type="button" id="mobile-btn-theme" class="nav-link">
+        <i data-lucide="moon"></i><span>Ganti Tema Gelap / Terang</span>
+      </button>
+      <button type="button" id="mobile-btn-logout" class="btn btn-danger-soft" style="width:100%;margin-top:6px;">
+        <i data-lucide="log-out" style="width:16px;height:16px;"></i><span>Keluar dari Akun</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODALS
+       ====================================================================== -->
+  <!-- Detail Warga Modal (NO NIK Displayed) -->
+  <div id="modal-detail" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-violet" id="detail-id">NVS-0001</span>
+          <h2 class="card-title" id="detail-modal-title" style="margin-top:6px;">Detail Warga PPKS</h2>
+        </div>
+        <button type="button" class="btn-icon" data-close-modal="modal-detail" aria-label="Tutup Modal">
+          <i data-lucide="x" style="width:18px;height:18px;"></i>
+        </button>
+      </div>
+      <div class="modal-body" id="detail-modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="modal-detail">Tutup</button>
+        <button type="button" class="btn btn-soft" id="detail-btn-edit">
+          <i data-lucide="pencil" style="width:15px;height:15px;"></i><span>Edit Data</span>
+        </button>
+        <a id="detail-btn-gmaps" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+          <i data-lucide="navigation" style="width:15px;height:15px;"></i><span>Buka Rute Google Maps</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preview Foto / PDF Modal -->
+  <div id="modal-preview" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title">
+    <div class="modal-panel modal-lg">
+      <div class="modal-header">
+        <h2 class="card-title" id="preview-modal-title">Pratinjau</h2>
+        <button type="button" class="btn-icon" data-close-modal="modal-preview" aria-label="Tutup Pratinjau">
+          <i data-lucide="x" style="width:18px;height:18px;"></i>
+        </button>
+      </div>
+      <div class="modal-body" id="preview-modal-body" style="display:flex;align-items:center;justify-content:center;min-height:360px;"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="modal-preview">Tutup</button>
+        <button type="button" class="btn btn-primary hidden" id="btn-download-pdf-confirm">
+          <i data-lucide="download" style="width:15px;height:15px;"></i><span>Unduh PDF</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CRUD Master Modal -->
+  <div id="modal-master" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="master-modal-title">
+    <div class="modal-panel modal-sm">
+      <div class="modal-header">
+        <h2 class="card-title" id="master-modal-title">Kelola Referensi</h2>
+        <button type="button" class="btn-icon" data-close-modal="modal-master" aria-label="Tutup">
+          <i data-lucide="x" style="width:18px;height:18px;"></i>
+        </button>
+      </div>
+      <form id="master-form">
+        <div class="modal-body">
+          <input type="hidden" id="mst-kind" />
+          <div class="form-group">
+            <label class="form-label" for="mst-kode">Kode</label>
+            <input id="mst-kode" type="text" class="form-control" placeholder="Otomatis jika dikosongkan" />
+          </div>
+          <div class="form-group" id="wrap-mst-kelompok">
+            <label class="form-label" for="mst-kelompok">Kelompok</label>
+            <input id="mst-kelompok" type="text" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="mst-nama">Nama Item / Desa <span style="color:var(--danger);">*</span></label>
+            <input id="mst-nama" type="text" class="form-control" required />
+          </div>
+          <div id="wrap-mst-coords" class="hidden" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="form-group">
+              <label class="form-label" for="mst-lat">Lat Pusat</label>
+              <input id="mst-lat" type="number" step="any" class="form-control" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="mst-lng">Lng Pusat</label>
+              <input id="mst-lng" type="number" step="any" class="form-control" />
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="mst-status">Status</label>
+            <select id="mst-status" class="form-control">
+              <option value="AKTIF">AKTIF</option>
+              <option value="NONAKTIF">NONAKTIF</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="modal-master">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CRUD User Modal -->
+  <div id="modal-user" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
+    <div class="modal-panel modal-sm">
+      <div class="modal-header">
+        <h2 class="card-title" id="user-modal-title">Kelola Akun Petugas</h2>
+        <button type="button" class="btn-icon" data-close-modal="modal-user" aria-label="Tutup">
+          <i data-lucide="x" style="width:18px;height:18px;"></i>
+        </button>
+      </div>
+      <form id="user-form">
+        <div class="modal-body">
+          <input type="hidden" id="usr-id" />
+          <div class="form-group">
+            <label class="form-label" for="usr-username">Username <span style="color:var(--danger);">*</span></label>
+            <input id="usr-username" type="text" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="usr-nama">Nama Petugas <span style="color:var(--danger);">*</span></label>
+            <input id="usr-nama" type="text" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="usr-role">Peran</label>
+            <select id="usr-role" class="form-control">
+              <option value="ADMIN_DESA">ADMIN_DESA</option>
+              <option value="ADMIN_KECAMATAN">ADMIN_KECAMATAN</option>
+            </select>
+          </div>
+          <div class="form-group" id="wrap-usr-desa">
+            <label class="form-label" for="usr-desa">Desa Binaan</label>
+            <select id="usr-desa" class="form-control"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="usr-password">Kata Sandi <span id="usr-pwd-hint" style="font-size:11px;color:var(--text-muted);">(wajib untuk akun baru)</span></label>
+            <input id="usr-password" type="password" class="form-control" placeholder="Kosongkan jika tidak mengubah sandi" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="usr-status">Status Akun</label>
+            <select id="usr-status" class="form-control">
+              <option value="AKTIF">AKTIF</option>
+              <option value="NONAKTIF">NONAKTIF</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="modal-user">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Akun</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Modal -->
+  <div id="modal-confirm" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-panel modal-sm">
+      <div class="modal-header">
+        <h2 class="card-title" id="confirm-title">Konfirmasi Hapus</h2>
+        <button type="button" class="btn-icon" data-close-modal="modal-confirm" aria-label="Tutup">
+          <i data-lucide="x" style="width:18px;height:18px;"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-message" style="color:var(--text-secondary);">Apakah Anda yakin ingin menghapus item ini?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="modal-confirm">Batal</button>
+        <button type="button" id="btn-confirm-yes" class="btn btn-danger">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- External Libraries -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <!-- App Config & Logic -->
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
