@@ -246,73 +246,98 @@
              SECTION 1: DASHBOARD
              ================================================================ -->
         <section id="section-dashboard" class="spa-section active">
-          <!-- Hero KPI Banner -->
-          <div class="card">
-            <div class="hero-header">
-              <div>
-                <h1 class="card-title" style="font-size:18px;">Distribusi &amp; Ringkasan PPKS</h1>
-                <p class="card-subtitle" id="dash-scope-subtitle">Pemantauan data kesejahteraan sosial real-time wilayah cakupan</p>
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Dashboard Navigasi Sosial</h1>
+              <p class="page-subtitle" id="dash-scope-subtitle">Ringkasan data PPKS wilayah Kecamatan Mataraman</p>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+              <button type="button" class="btn btn-outline" data-nav="peta">
+                <i data-lucide="send" style="width:15px;height:15px;"></i>
+                <span>Buka Peta Penuh</span>
+              </button>
+              <button type="button" id="btn-dash-add" class="btn btn-primary">
+                <i data-lucide="plus" style="width:16px;height:16px;"></i>
+                <span>Tambah PPKS</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- AI Insight Callout Banner -->
+          <div class="dash-insight-banner">
+            <div class="dash-insight-icon">
+              <i data-lucide="sparkles" style="width:18px;height:18px;"></i>
+            </div>
+            <div style="min-width:0;flex:1;">
+              <div class="dash-insight-eyebrow">Ringkasan Analisis Data Wilayah</div>
+              <p id="ai-insight-text" style="font-size:13.5px;color:var(--text-primary);line-height:1.5;">Memuat ringkasan analitik wilayah...</p>
+            </div>
+          </div>
+
+          <!-- 5-Card KPI Grid -->
+          <div class="kpi-grid-5" id="dash-kpi-grid" style="margin-top:0;">
+            <div class="kpi-hero-card">
+              <div class="kpi-sub-head" style="color:rgba(255,255,255,0.9);">
+                <span>Total PPKS Terdata</span>
+                <span class="kpi-sub-icon" style="background:rgba(255,255,255,0.2);color:#fff;box-shadow:none;">
+                  <i data-lucide="users" style="width:15px;height:15px;"></i>
+                </span>
               </div>
-              <div class="insight-pill">
-                <i data-lucide="sparkles" style="width:16px;height:16px;flex-shrink:0;"></i>
-                <span id="ai-insight-text">Memuat ringkasan analitik wilayah...</span>
+              <div>
+                <div class="kpi-sub-value tabular-nums" style="color:#fff;" id="kpi-total">0</div>
+                <div class="kpi-sub-caption" style="color:rgba(255,255,255,0.85);" id="kpi-mapped-sub">0 dari 0 terpetakan GPS</div>
               </div>
             </div>
 
-            <div class="kpi-grid-5" id="dash-kpi-grid">
-              <div class="kpi-sub-card">
-                <div class="kpi-sub-head">
-                  <span>Total Warga PPKS</span>
-                  <span class="kpi-sub-icon"><i data-lucide="users" style="width:15px;height:15px;"></i></span>
-                </div>
-                <div>
-                  <div class="kpi-sub-value tabular-nums" id="kpi-total">0</div>
-                  <div class="kpi-sub-caption">Terdata aktif</div>
-                </div>
+            <div class="card kpi-stat-card">
+              <div class="kpi-sub-head">
+                <span>Kelompok Anak</span>
+                <span class="kpi-sub-icon" style="background:rgba(14,165,233,0.14);color:#0284C7;">
+                  <i data-lucide="baby" style="width:15px;height:15px;"></i>
+                </span>
               </div>
-
-              <div class="kpi-sub-card">
-                <div class="kpi-sub-head">
-                  <span>Kelompok Anak</span>
-                  <span class="kpi-sub-icon" style="background:var(--bg-tint);color:var(--primary);"><i data-lucide="baby" style="width:15px;height:15px;"></i></span>
-                </div>
-                <div>
-                  <div class="kpi-sub-value violet tabular-nums"><span id="kpi-anak">0</span> <span class="kpi-pct" id="kpi-anak-pct">(0%)</span></div>
-                  <div class="kpi-sub-caption">7 kategori anak</div>
-                </div>
+              <div>
+                <div class="kpi-sub-value tabular-nums" id="kpi-anak">0</div>
+                <div class="kpi-sub-caption"><span id="kpi-anak-pct">0%</span> dari total</div>
               </div>
+            </div>
 
-              <div class="kpi-sub-card">
-                <div class="kpi-sub-head">
-                  <span>Lansia &amp; Disabilitas</span>
-                  <span class="kpi-sub-icon" style="background:var(--secondary-soft);color:var(--secondary-text);"><i data-lucide="heart-handshake" style="width:15px;height:15px;"></i></span>
-                </div>
-                <div>
-                  <div class="kpi-sub-value mint tabular-nums"><span id="kpi-lansia">0</span> <span class="kpi-pct" id="kpi-lansia-pct">(0%)</span></div>
-                  <div class="kpi-sub-caption">2 kategori prioritas</div>
-                </div>
+            <div class="card kpi-stat-card">
+              <div class="kpi-sub-head">
+                <span>Lansia &amp; Disabilitas</span>
+                <span class="kpi-sub-icon" style="background:var(--bg-tint);color:var(--primary);">
+                  <i data-lucide="heart-handshake" style="width:15px;height:15px;"></i>
+                </span>
               </div>
-
-              <div class="kpi-sub-card">
-                <div class="kpi-sub-head">
-                  <span>Ketunaan Sosial</span>
-                  <span class="kpi-sub-icon"><i data-lucide="shield-alert" style="width:15px;height:15px;"></i></span>
-                </div>
-                <div>
-                  <div class="kpi-sub-value tabular-nums"><span id="kpi-ketunaan">0</span> <span class="kpi-pct" id="kpi-ketunaan-pct" style="color:var(--text-muted);">(0%)</span></div>
-                  <div class="kpi-sub-caption">11 kategori sosial</div>
-                </div>
+              <div>
+                <div class="kpi-sub-value tabular-nums" id="kpi-lansia">0</div>
+                <div class="kpi-sub-caption"><span id="kpi-lansia-pct">0%</span> dari total</div>
               </div>
+            </div>
 
-              <div class="kpi-sub-card">
-                <div class="kpi-sub-head">
-                  <span>Rentan &amp; Bencana</span>
-                  <span class="kpi-sub-icon"><i data-lucide="home" style="width:15px;height:15px;"></i></span>
-                </div>
-                <div>
-                  <div class="kpi-sub-value tabular-nums"><span id="kpi-rentan">0</span> <span class="kpi-pct" id="kpi-rentan-pct" style="color:var(--text-muted);">(0%)</span></div>
-                  <div class="kpi-sub-caption">6 kategori keluarga</div>
-                </div>
+            <div class="card kpi-stat-card">
+              <div class="kpi-sub-head">
+                <span>Ketunaan Sosial</span>
+                <span class="kpi-sub-icon" style="background:var(--warning-bg);color:var(--warning-text);">
+                  <i data-lucide="shield-alert" style="width:15px;height:15px;"></i>
+                </span>
+              </div>
+              <div>
+                <div class="kpi-sub-value tabular-nums" id="kpi-ketunaan">0</div>
+                <div class="kpi-sub-caption"><span id="kpi-ketunaan-pct">0%</span> dari total</div>
+              </div>
+            </div>
+
+            <div class="card kpi-stat-card">
+              <div class="kpi-sub-head">
+                <span>Kerentanan &amp; Bencana</span>
+                <span class="kpi-sub-icon" style="background:var(--secondary-soft);color:var(--secondary-text);">
+                  <i data-lucide="home" style="width:15px;height:15px;"></i>
+                </span>
+              </div>
+              <div>
+                <div class="kpi-sub-value tabular-nums" id="kpi-rentan">0</div>
+                <div class="kpi-sub-caption"><span id="kpi-rentan-pct">0%</span> dari total</div>
               </div>
             </div>
           </div>
@@ -322,32 +347,26 @@
             <div class="card card-hover">
               <div class="card-head">
                 <div>
-                  <h2 class="card-title">Kelompok PPKS</h2>
-                  <p class="card-subtitle">Proporsi 4 klaster utama</p>
+                  <h2 class="card-title">Proporsi 4 Kelompok PPKS</h2>
+                  <p class="card-subtitle">Distribusi kategori pemerlu layanan</p>
                 </div>
-                <span class="badge badge-neutral">Tervalidasi</span>
               </div>
-              <div class="donut-layout">
-                <div class="donut-wrap">
+              <div style="display:flex;flex-direction:column;gap:12px;">
+                <div class="chart-box" style="height:175px;">
                   <canvas id="chart-donut-kelompok"></canvas>
-                  <div class="donut-center">
-                    <span class="donut-center-val tabular-nums" id="donut-total-val">0</span>
-                    <span class="donut-center-lbl">Warga</span>
-                  </div>
                 </div>
-                <div class="donut-legend" id="donut-legend-list"></div>
+                <div class="donut-bottom-legend" id="donut-legend-list"></div>
               </div>
             </div>
 
             <div class="card card-hover">
               <div class="card-head">
                 <div>
-                  <h2 class="card-title">Cakupan Program Bantuan</h2>
-                  <p class="card-subtitle">Penerima aktif per program</p>
+                  <h2 class="card-title">Penerima 7 Program Bantuan</h2>
+                  <p class="card-subtitle">Jumlah warga per jenis bantuan sosial</p>
                 </div>
-                <span class="badge badge-violet">7 Program</span>
               </div>
-              <div class="chart-box">
+              <div class="chart-box" style="height:215px;">
                 <canvas id="chart-bar-bantuan"></canvas>
               </div>
             </div>
@@ -356,98 +375,145 @@
               <div class="card-head">
                 <div>
                   <h2 class="card-title" id="area-chart-title">Sebaran per 15 Desa</h2>
-                  <p class="card-subtitle" id="area-chart-subtitle">Perbandingan PPKS &amp; penerima bantuan</p>
+                  <p class="card-subtitle" id="area-chart-subtitle">Perbandingan jumlah terdata tiap desa</p>
                 </div>
-                <span class="badge badge-mint" id="area-chart-badge">Wilayah</span>
               </div>
-              <div class="chart-box">
+              <div class="chart-box" style="height:215px;">
                 <canvas id="chart-area-sebaran"></canvas>
               </div>
             </div>
           </div>
 
-          <!-- Bottom Row: Map Preview + Program Summary -->
+          <!-- Bottom Row: Map Preview + 7 Program Progress Card -->
           <div class="dashboard-bottom-grid">
             <div class="card">
-              <div class="card-head">
+              <div class="card-head" style="align-items:center;flex-wrap:wrap;">
                 <div>
-                  <h2 class="card-title">Sebaran Lokasi PPKS</h2>
-                  <p class="card-subtitle">Titik koordinat terverifikasi di peta</p>
+                  <h2 class="card-title">Peta Sebaran Titik PPKS</h2>
+                  <p class="card-subtitle"><strong id="dash-mapped-count">0</strong> titik lokasi terpetakan &bull; Klik pin untuk navigasi rute</p>
                 </div>
-                <button type="button" class="btn btn-soft btn-sm" data-nav="peta">
-                  <i data-lucide="external-link" style="width:15px;height:15px;"></i>
-                  <span>Buka Peta</span>
-                </button>
-              </div>
-              <div class="preview-map-wrap">
-                <div id="dashboard-preview-map"></div>
-                <div class="map-overlay-stat">
-                  <div class="mini-stat-icon"><i data-lucide="map-pin" style="width:17px;height:17px;"></i></div>
-                  <div>
-                    <div class="font-display tabular-nums" style="font-size:20px;font-weight:700;" id="dash-mapped-count">0</div>
-                    <div style="font-size:11.5px;color:var(--text-muted);">Total Titik Terpetakan</div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                  <div class="segmented-control" id="dash-map-mode-wrap">
+                    <button type="button" id="dash-btn-kec" class="seg-btn active">Kecamatan</button>
+                    <button type="button" id="dash-btn-desa" class="seg-btn">Per Desa</button>
+                  </div>
+                  <select id="dash-map-select-desa" class="form-control" style="min-height:36px;width:auto;min-width:150px;" aria-label="Pilih Desa di Peta Dashboard">
+                    <option value="">Semua Desa</option>
+                  </select>
+                  <div class="dropdown-wrap">
+                    <button type="button" id="dash-btn-export" class="btn btn-outline btn-sm" aria-expanded="false">
+                      <i data-lucide="download" style="width:14px;height:14px;"></i>
+                      <span>Export</span>
+                      <i data-lucide="chevron-down" style="width:13px;height:13px;"></i>
+                    </button>
+                    <div id="dash-export-dropdown" class="dropdown-menu" role="menu">
+                      <button type="button" class="dropdown-item" data-export="xlsx">
+                        <i data-lucide="file-spreadsheet" style="width:15px;height:15px;color:var(--secondary-text);"></i>
+                        <span>Excel (.xlsx)</span>
+                      </button>
+                      <button type="button" class="dropdown-item" data-export="csv">
+                        <i data-lucide="file-text" style="width:15px;height:15px;color:var(--primary);"></i>
+                        <span>CSV (.csv)</span>
+                      </button>
+                      <button type="button" class="dropdown-item" data-export="pdf">
+                        <i data-lucide="file-down" style="width:15px;height:15px;color:var(--danger);"></i>
+                        <span>Unduh PDF</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
+              </div>
+              <div class="preview-map-wrap" style="height:310px;">
+                <div id="dashboard-preview-map"></div>
+                <button type="button" id="dash-btn-map-layer" class="map-layer-fab" title="Ganti Tampilan Peta Jalan / Satelit" aria-label="Ganti layer peta dashboard">
+                  <i data-lucide="layers" style="width:17px;height:17px;"></i>
+                </button>
               </div>
             </div>
 
             <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
-              <div class="card-head" style="margin-bottom:4px;">
+              <div class="card-head" style="margin-bottom:2px;">
                 <div>
                   <h2 class="card-title">Sebaran Program Bantuan</h2>
-                  <p class="card-subtitle">Program prioritas aktif</p>
+                  <p class="card-subtitle">Cakupan 7 program &amp; desa prioritas</p>
                 </div>
               </div>
               <div class="program-list" id="dash-program-list"></div>
-              <button type="button" class="btn btn-soft" style="width:100%;" data-nav="data">
-                <span>Lihat Semua Data PPKS</span>
-                <i data-lucide="arrow-right" style="width:16px;height:16px;"></i>
+              <button type="button" class="btn btn-outline" style="width:100%;" data-nav="data">
+                <span>Lihat Semua Data</span>
+                <i data-lucide="arrow-right" style="width:15px;height:15px;"></i>
               </button>
             </div>
           </div>
         </section>
 
         <!-- ================================================================
-             SECTION 2: PETA SEBARAN
+             SECTION 2: PETA SEBARAN (Sesuai Referensi Peta Sebaran & Navigasi PPKS)
              ================================================================ -->
         <section id="section-peta" class="spa-section">
-          <div class="toolbar-card">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
-              <div class="segmented-control" role="group" aria-label="Pilih Layer Peta">
-                <button type="button" id="btn-layer-osm" class="seg-btn active">
-                  <i data-lucide="map" style="width:15px;height:15px;"></i><span>Peta Jalan</span>
-                </button>
-                <button type="button" id="btn-layer-sat" class="seg-btn">
-                  <i data-lucide="satellite" style="width:15px;height:15px;"></i><span>Satelit</span>
-                </button>
-              </div>
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Peta Sebaran &amp; Navigasi PPKS</h1>
+              <p class="page-subtitle" id="peta-scope-subtitle">Filter cakupan Per Desa atau Se-Kecamatan Mataraman, 26 Jenis PPKS, dan Program Bantuan</p>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+              <button type="button" id="btn-map-reset" class="btn btn-outline">
+                <i data-lucide="rotate-ccw" style="width:15px;height:15px;"></i>
+                <span>Reset Filter</span>
+              </button>
+              <button type="button" id="btn-map-add" class="btn btn-primary">
+                <i data-lucide="map-pin-plus" style="width:16px;height:16px;"></i>
+                <span>Input Titik Baru</span>
+              </button>
+            </div>
+          </div>
 
-              <div class="segmented-control" id="map-mode-wrapper">
-                <button type="button" id="btn-map-all" class="seg-btn seg-btn-soft active">Seluruh Kecamatan</button>
-                <select id="map-select-desa" class="form-control" style="min-height:34px;width:auto;border:none;background:transparent;font-size:12.5px;font-weight:600;padding:4px 26px 4px 10px;" aria-label="Pilih Desa di Peta">
-                  <option value="">Per Desa (15 Desa)</option>
+          <div class="card" style="padding:16px 18px;display:flex;flex-direction:column;gap:14px;">
+            <div class="peta-filter-grid">
+              <div class="filter-field" id="map-mode-wrapper">
+                <label class="filter-field-label" for="map-select-desa">Cakupan Wilayah</label>
+                <select id="map-select-desa" class="form-control" aria-label="Pilih Cakupan Wilayah di Peta">
+                  <option value="">Seluruh Kecamatan (15 Desa)</option>
+                </select>
+              </div>
+              <div class="filter-field">
+                <label class="filter-field-label" for="map-filter-kelompok">Kelompok PPKS (4)</label>
+                <select id="map-filter-kelompok" class="form-control" aria-label="Filter Kelompok PPKS di Peta">
+                  <option value="">Semua Kelompok (4)</option>
+                </select>
+              </div>
+              <div class="filter-field">
+                <label class="filter-field-label" for="map-filter-jenis">Jenis PPKS (26)</label>
+                <select id="map-filter-jenis" class="form-control" aria-label="Filter Jenis PPKS di Peta">
+                  <option value="">Semua Jenis PPKS</option>
+                </select>
+              </div>
+              <div class="filter-field">
+                <label class="filter-field-label" for="map-filter-bantuan">Program Bantuan (7)</label>
+                <select id="map-filter-bantuan" class="form-control" aria-label="Filter Program Bantuan di Peta">
+                  <option value="">Semua Program Bantuan</option>
                 </select>
               </div>
             </div>
 
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
-              <select id="map-filter-kelompok" class="form-control" style="min-height:38px;width:auto;min-width:170px;" aria-label="Filter Kelompok PPKS di Peta">
-                <option value="">Semua Kelompok (4)</option>
-              </select>
-              <select id="map-filter-jenis" class="form-control" style="min-height:38px;width:auto;min-width:175px;" aria-label="Filter Jenis PPKS di Peta">
-                <option value="">Semua 26 Jenis PPKS</option>
-              </select>
-              <select id="map-filter-bantuan" class="form-control" style="min-height:38px;width:auto;min-width:155px;" aria-label="Filter Program Bantuan di Peta">
-                <option value="">Semua Bantuan</option>
-              </select>
-              <button type="button" id="btn-map-reset" class="btn btn-outline btn-sm">
-                <i data-lucide="rotate-ccw" style="width:14px;height:14px;"></i><span>Reset</span>
-              </button>
+            <div class="peta-legend-strip">
+              <div class="peta-legend-items">
+                <span><i class="legend-dot" style="background:#0EA5E9;"></i>Anak (7 jenis)</span>
+                <span><i class="legend-dot" style="background:#6D28D9;"></i>Lansia &amp; Disabilitas (2 jenis)</span>
+                <span><i class="legend-dot" style="background:#D97706;"></i>Ketunaan Sosial (11 jenis)</span>
+                <span><i class="legend-dot" style="background:#0D9488;"></i>Kerentanan &amp; Bencana (6 jenis)</span>
+              </div>
+              <div style="font-size:12.5px;font-weight:600;color:var(--primary);">
+                Menampilkan <span id="main-map-count">0</span> titik lokasi
+              </div>
             </div>
           </div>
 
           <div class="full-map-container">
             <div id="main-map"></div>
+            <button type="button" id="btn-toggle-map-layer" class="map-layer-fab" title="Ganti Peta Jalan / Satelit" aria-label="Ganti tampilan peta jalan atau satelit">
+              <i data-lucide="layers" style="width:18px;height:18px;"></i>
+            </button>
           </div>
         </section>
 
@@ -678,10 +744,20 @@
                 <div class="form-group">
                   <div class="form-label">
                     <span>Titik Koordinat GPS</span>
-                    <button type="button" id="btn-get-gps" class="btn btn-soft btn-sm">
-                      <i data-lucide="locate-fixed" style="width:14px;height:14px;"></i>
-                      <span>Ambil Lokasi GPS Saat Ini</span>
-                    </button>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                      <button type="button" id="btn-get-gps" class="btn btn-soft btn-sm">
+                        <i data-lucide="locate-fixed" style="width:14px;height:14px;"></i>
+                        <span>Ambil GPS</span>
+                      </button>
+                      <button type="button" id="btn-calibrate-gps" class="btn btn-outline btn-sm" title="Kalibrasi GPS multi-sampel agar posisi lebih akurat">
+                        <i data-lucide="refresh-cw" style="width:14px;height:14px;"></i>
+                        <span>Kalibrasi / Refresh GPS</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div id="gps-accuracy-info" class="gps-accuracy-strip">
+                    <i data-lucide="crosshair" style="width:14px;height:14px;flex-shrink:0;"></i>
+                    <span id="gps-accuracy-text">Klik &ldquo;Kalibrasi / Refresh GPS&rdquo; untuk membaca akurasi terbaik, atau geser pin di peta.</span>
                   </div>
                   <div class="picker-map-box">
                     <div id="picker-map"></div>

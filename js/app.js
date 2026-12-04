@@ -55,6 +55,7 @@
     dataPage: 1,
     masterTab: 'DESA',
     mapLayer: 'osm',
+    previewLayer: 'osm',
     pendingPhotoBase64: '',
     pendingPhotoRemoved: false,
     pendingPdfDoc: null,
@@ -65,11 +66,14 @@
   // Map & Chart Handles
   let previewMap = null;
   let previewCluster = null;
+  let previewTileLayers = {};
   let mainMap = null;
   let mainCluster = null;
   let mainTileLayers = {};
   let pickerMap = null;
   let pickerMarker = null;
+  let pickerAccuracyCircle = null;
+  let gpsWatchId = null;
   let charts = { donut: null, bar: null, area: null };
 
   // ==========================================================================
@@ -311,23 +315,64 @@
       resetPPKSForm();
       navigateTo('input');
     });
+    document.getElementById('btn-dash-add').addEventListener('click', () => {
+      resetPPKSForm();
+      navigateTo('input');
+    });
+    document.getElementById('btn-map-add').addEventListener('click', () => {
+      resetPPKSForm();
+      navigateTo('input');
+    });
     document.getElementById('btn-empty-add').addEventListener('click', () => {
       resetPPKSForm();
       navigateTo('input');
     });
 
-    // Direct Export buttons (Excel, CSV, PDF)
+    // Dashboard Export dropdown & direct Export buttons
+    const dashExpBtn = document.getElementById('dash-btn-export');
+    const dashExpMenu = document.getElementById('dash-export-dropdown');
+    dashExpBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = dashExpMenu.classList.toggle('open');
+      dashExpBtn.setAttribute('aria-expanded', String(open));
+    });
+    document.addEventListener('click', () => {
+      dashExpMenu.classList.remove('open');
+      dashExpBtn.setAttribute('aria-expanded', 'false');
+    });
     document.querySelectorAll('[data-export]').forEach((btn) => {
       btn.addEventListener('click', () => handleExport(btn.getAttribute('data-export')));
     });
 
-    // Map controls
-    document.getElementById('btn-layer-osm').addEventListener('click', () => switchMapLayer('osm'));
-    document.getElementById('btn-layer-sat').addEventListener('click', () => switchMapLayer('sat'));
-    document.getElementById('btn-map-all').addEventListener('click', () => {
-      document.getElementById('map-select-desa').value = '';
-      flyMapToKecamatan();
-      renderMainMapMarkers();
+    // Dashboard Map Controls
+    document.getElementById('dash-btn-kec').addEventListener('click', () => {
+      document.getElementById('dash-btn-kec').classList.add('active');
+      document.getElementById('dash-btn-desa').classList.remove('active');
+      document.getElementById('dash-map-select-desa').value = '';
+      initOrRefreshPreviewMap();
+    });
+    document.getElementById('dash-btn-desa').addEventListener('click', () => {
+      document.getElementById('dash-btn-desa').classList.add('active');
+      document.getElementById('dash-btn-kec').classList.remove('active');
+      const sel = document.getElementById('dash-map-select-desa');
+      if (!sel.value && AppState.desa.length) {
+        sel.value = AppState.desa[0].Nama_Desa;
+      }
+      initOrRefreshPreviewMap();
+    });
+    document.getElementById('dash-map-select-desa').addEventListener('change', (e) => {
+      const hasDesa = Boolean(e.target.value);
+      document.getElementById('dash-btn-desa').classList.toggle('active', hasDesa);
+      document.getElementById('dash-btn-kec').classList.toggle('active', !hasDesa);
+      initOrRefreshPreviewMap();
+    });
+    document.getElementById('dash-btn-map-layer').addEventListener('click', () => {
+      switchPreviewLayer(AppState.previewLayer === 'osm' ? 'sat' : 'osm');
+    });
+
+    // Peta Sebaran Controls
+    document.getElementById('btn-toggle-map-layer').addEventListener('click', () => {
+      switchMapLayer(AppState.mapLayer === 'osm' ? 'sat' : 'osm');
     });
     document.getElementById('map-select-desa').addEventListener('change', (e) => {
       const desaName = e.target.value;
@@ -336,7 +381,7 @@
       renderMainMapMarkers();
     });
     document.getElementById('map-filter-kelompok').addEventListener('change', () => {
-      populateFilterJenisDropdown('map-filter-kelompok', 'map-filter-jenis', 'Semua 26 Jenis PPKS');
+      populateFilterJenisDropdown('map-filter-kelompok', 'map-filter-jenis', 'Semua Jenis PPKS');
       renderMainMapMarkers();
     });
     document.getElementById('map-filter-jenis').addEventListener('change', renderMainMapMarkers);
@@ -349,7 +394,7 @@
         flyMapToDesa(AppState.user.desaBinaan);
       }
       document.getElementById('map-filter-kelompok').value = '';
-      populateFilterJenisDropdown('map-filter-kelompok', 'map-filter-jenis', 'Semua 26 Jenis PPKS');
+      populateFilterJenisDropdown('map-filter-kelompok', 'map-filter-jenis', 'Semua Jenis PPKS');
       document.getElementById('map-filter-jenis').value = '';
       document.getElementById('map-filter-bantuan').value = '';
       renderMainMapMarkers();
@@ -358,6 +403,7 @@
     // Input PPKS Form events
     document.getElementById('inp-kelompok').addEventListener('change', populateJenisDropdown);
     document.getElementById('btn-get-gps').addEventListener('click', handleGetCurrentGPS);
+    document.getElementById('btn-calibrate-gps').addEventListener('click', handleCalibrateGPS);
     document.getElementById('inp-lat').addEventListener('change', syncMarkerFromInputs);
     document.getElementById('inp-lng').addEventListener('change', syncMarkerFromInputs);
     document.getElementById('btn-reset-form').addEventListener('click', resetPPKSForm);
@@ -601,12 +647,15 @@
     document.getElementById('master-eyebrow-scope').textContent = scopeText;
     document.getElementById('data-stat-scope').textContent = isKecamatan ? `${AppState.desa.length || 15} Desa` : AppState.user.desaBinaan;
     document.getElementById('dash-scope-subtitle').textContent = isKecamatan
-      ? 'Pemantauan data kesejahteraan sosial real-time 15 Desa Kecamatan Mataraman'
-      : `Pemantauan data kesejahteraan sosial khusus Desa ${AppState.user.desaBinaan}`;
+      ? 'Ringkasan data PPKS wilayah Kecamatan Mataraman (15 Desa)'
+      : `Ringkasan data PPKS wilayah Desa ${AppState.user.desaBinaan}`;
+    document.getElementById('peta-scope-subtitle').textContent = isKecamatan
+      ? 'Filter cakupan Per Desa atau Se-Kecamatan Mataraman, 26 Jenis PPKS, dan Program Bantuan'
+      : `Peta sebaran & navigasi rute lokasi warga PPKS Desa ${AppState.user.desaBinaan}`;
 
-    // Isolasi kontrol Peta untuk ADMIN_DESA
-    const mapModeWrap = document.getElementById('map-mode-wrapper');
-    mapModeWrap.classList.toggle('hidden', !isKecamatan);
+    // Isolasi kontrol mode Kecamatan/Desa pada Dashboard untuk ADMIN_DESA
+    const dashModeWrap = document.getElementById('dash-map-mode-wrap');
+    if (dashModeWrap) dashModeWrap.classList.toggle('hidden', !isKecamatan);
   }
 
   // ==========================================================================
@@ -692,7 +741,7 @@
     const desaNames = AppState.desa.map((d) => d.Nama_Desa);
 
     // Desa selectors
-    ['data-filter-desa', 'log-filter-desa', 'map-select-desa', 'inp-desa', 'usr-desa'].forEach((id) => {
+    ['data-filter-desa', 'log-filter-desa', 'map-select-desa', 'dash-map-select-desa', 'inp-desa', 'usr-desa'].forEach((id) => {
       const sel = document.getElementById(id);
       if (!sel) return;
       const prev = sel.value;
@@ -700,8 +749,8 @@
         sel.innerHTML = `<option value="">Pilih Desa...</option>` +
           desaNames.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
       } else if (id === 'map-select-desa') {
-        sel.innerHTML = `<option value="">Per Desa (${desaNames.length} Desa)</option>` +
-          desaNames.map((n) => `<option value="${escapeHtml(n)}">Desa ${escapeHtml(n)}</option>`).join('');
+        sel.innerHTML = `<option value="">Seluruh Kecamatan (${desaNames.length} Desa)</option>` +
+          desaNames.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
       } else {
         sel.innerHTML = `<option value="">Semua Desa</option>` +
           desaNames.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
@@ -821,25 +870,27 @@
     };
 
     const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
+    const mapped = list.filter((r) => parseCoord(r.latitude) != null && parseCoord(r.longitude) != null);
 
     document.getElementById('kpi-total').textContent = total.toLocaleString('id-ID');
+    document.getElementById('kpi-mapped-sub').textContent = `${mapped.length.toLocaleString('id-ID')} dari ${total.toLocaleString('id-ID')} terpetakan GPS`;
     document.getElementById('kpi-anak').textContent = counts.anak.toLocaleString('id-ID');
-    document.getElementById('kpi-anak-pct').textContent = `(${pct(counts.anak)}%)`;
+    document.getElementById('kpi-anak-pct').textContent = `${pct(counts.anak)}%`;
     document.getElementById('kpi-lansia').textContent = counts.lansia.toLocaleString('id-ID');
-    document.getElementById('kpi-lansia-pct').textContent = `(${pct(counts.lansia)}%)`;
+    document.getElementById('kpi-lansia-pct').textContent = `${pct(counts.lansia)}%`;
     document.getElementById('kpi-ketunaan').textContent = counts.ketunaan.toLocaleString('id-ID');
-    document.getElementById('kpi-ketunaan-pct').textContent = `(${pct(counts.ketunaan)}%)`;
+    document.getElementById('kpi-ketunaan-pct').textContent = `${pct(counts.ketunaan)}%`;
     document.getElementById('kpi-rentan').textContent = counts.rentan.toLocaleString('id-ID');
-    document.getElementById('kpi-rentan-pct').textContent = `(${pct(counts.rentan)}%)`;
-    document.getElementById('donut-total-val').textContent = total.toLocaleString('id-ID');
-
-    const mapped = list.filter((r) => r.latitude != null && r.longitude != null);
+    document.getElementById('kpi-rentan-pct').textContent = `${pct(counts.rentan)}%`;
     document.getElementById('dash-mapped-count').textContent = mapped.length.toLocaleString('id-ID');
 
     // AI Insight tekstual otomatis
     const insightEl = document.getElementById('ai-insight-text');
+    const scopeTitle = AppState.user && AppState.user.role === 'ADMIN_DESA'
+      ? `Desa ${AppState.user.desaBinaan}`
+      : 'Kecamatan Mataraman';
     if (!total) {
-      insightEl.textContent = 'Belum ada data PPKS tercatat pada wilayah cakupan saat ini.';
+      insightEl.textContent = `Belum ada data PPKS tercatat pada cakupan ${scopeTitle}.`;
     } else {
       const pairs = [
         ['Kelompok Anak', counts.anak],
@@ -849,7 +900,7 @@
       ].sort((a, b) => b[1] - a[1]);
       const topCat = pairs[0];
       const withAid = list.filter((r) => Boolean(r.bantuanDiterima)).length;
-      insightEl.textContent = `Dominan: ${topCat[0]} (${pct(topCat[1])}%). ${withAid} dari ${total} warga (${pct(withAid)}%) telah menerima bantuan.`;
+      insightEl.textContent = `Pada cakupan ${scopeTitle} terdapat ${total.toLocaleString('id-ID')} warga PPKS (${pct(mapped.length)}% memiliki koordinat GPS). Kategori dominan: ${topCat[0]} (${topCat[1]} warga). ${withAid.toLocaleString('id-ID')} warga telah terhubung minimal 1 program bantuan.`;
     }
 
     renderCharts();
@@ -864,29 +915,23 @@
     const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(30,27,75,0.06)';
     const list = AppState.ppks;
 
-    // 1. Donut Chart: 4 Kelompok PPKS
+    // 1. Donut Chart: 4 Kelompok PPKS (Bottom Legend sesuai Referensi)
     const donutData = [
-      list.filter((r) => r.kelompokPpks === 'Kelompok Kerentanan Sosial, Keluarga & Bencana').length,
-      list.filter((r) => r.kelompokPpks === 'Kelompok Lanjut Usia & Disabilitas').length,
       list.filter((r) => r.kelompokPpks === 'Kelompok Anak').length,
-      list.filter((r) => r.kelompokPpks === 'Kelompok Ketunaan Sosial & Penyimpangan Perilaku').length
+      list.filter((r) => r.kelompokPpks === 'Kelompok Lanjut Usia & Disabilitas').length,
+      list.filter((r) => r.kelompokPpks === 'Kelompok Ketunaan Sosial & Penyimpangan Perilaku').length,
+      list.filter((r) => r.kelompokPpks === 'Kelompok Kerentanan Sosial, Keluarga & Bencana').length
     ];
-    const donutColors = ['#6D28D9', '#14B8A6', '#8B5CF6', '#C4B5FD'];
-    const donutLabels = ['Rentan & Bencana', 'Lansia & Disabilitas', 'Kelompok Anak', 'Ketunaan Sosial'];
+    const donutColors = ['#0EA5E9', '#6D28D9', '#D97706', '#0D9488'];
+    const donutLabels = ['Anak', 'Lansia & Disabilitas', 'Ketunaan Sosial', 'Kerentanan & Bencana'];
     const total = donutData.reduce((a, b) => a + b, 0);
 
-    document.getElementById('donut-legend-list').innerHTML = donutLabels.map((lbl, idx) => {
-      const val = donutData[idx];
-      const p = total ? Math.round((val / total) * 100) : 0;
-      return `
-        <div class="legend-item">
-          <div class="legend-left">
-            <span class="legend-dot" style="background:${donutColors[idx]};"></span>
-            <span class="legend-name">${lbl}</span>
-          </div>
-          <strong class="tabular-nums">${p}%</strong>
-        </div>`;
-    }).join('');
+    document.getElementById('donut-legend-list').innerHTML = donutLabels.map((lbl, idx) => `
+      <span class="donut-bottom-item">
+        <span class="legend-dot" style="background:${donutColors[idx]};"></span>
+        <span>${lbl}</span>
+      </span>
+    `).join('');
 
     if (charts.donut) charts.donut.destroy();
     charts.donut = new Chart(document.getElementById('chart-donut-kelompok'), {
@@ -897,19 +942,19 @@
           data: total ? donutData : [1],
           backgroundColor: total ? donutColors : [isDark ? '#272349' : '#EAE7F5'],
           borderWidth: 0,
-          borderRadius: 6
+          borderRadius: 4
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: '72%',
+        cutout: '66%',
         plugins: { legend: { display: false }, tooltip: { enabled: total > 0 } }
       }
     });
 
     // 2. Bar Chart: 7 Program Bantuan
-    const aidLabels = ['PKH', 'BPNT', 'BPJS (APBN)', 'BPJS (APBD)', 'RTLH', 'Sembako', 'Lainnya'];
+    const aidLabels = ['PKH', 'BPNT', 'BPJS (APBN)', 'BPJS (APBD)', 'RTLH', 'Sembako (APBD)', 'Lain-lain'];
     const aidFull = [
       'PKH', 'BPNT', 'BPJS (APBN)', 'BPJS (APBD)',
       'Rumah Tidak Layak Huni (RTLH)', 'Sembako (APBD)', 'Lain-lain'
@@ -917,8 +962,6 @@
     const aidCounts = aidFull.map((name) =>
       list.filter((r) => (r.bantuanDiterima || '').split(',').map((s) => s.trim()).includes(name)).length
     );
-    const maxAid = Math.max(...aidCounts, 0);
-    const barColors = aidCounts.map((c) => (c > 0 && c === maxAid ? '#7C3AED' : (isDark ? '#2D2859' : '#EDE9FE')));
 
     if (charts.bar) charts.bar.destroy();
     charts.bar = new Chart(document.getElementById('chart-bar-bantuan'), {
@@ -928,10 +971,9 @@
         datasets: [{
           label: 'Penerima',
           data: aidCounts,
-          backgroundColor: barColors,
-          borderRadius: 99,
-          borderSkipped: false,
-          maxBarThickness: 22
+          backgroundColor: isDark ? '#8B5CF6' : '#4F46E5',
+          borderRadius: 6,
+          maxBarThickness: 28
         }]
       },
       options: {
@@ -939,7 +981,7 @@
         maintainAspectRatio: false,
         plugins: { legend: { display: false } },
         scales: {
-          x: { grid: { display: false }, ticks: { color: textMuted, font: { size: 10.5 } } },
+          x: { grid: { display: false }, ticks: { color: textMuted, font: { size: 10 } } },
           y: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0, color: textMuted, font: { size: 10.5 } } }
         }
       }
@@ -950,22 +992,21 @@
     document.getElementById('area-chart-title').textContent = isKecamatan
       ? 'Sebaran per 15 Desa'
       : `Sebaran per RT (Desa ${AppState.user ? AppState.user.desaBinaan : ''})`;
-    document.getElementById('area-chart-badge').textContent = isKecamatan ? '15 Desa' : 'Per RT';
+    document.getElementById('area-chart-subtitle').textContent = isKecamatan
+      ? 'Perbandingan jumlah terdata tiap desa'
+      : 'Perbandingan jumlah terdata tiap RT';
 
     let areaLabels = [];
     let ppksSeries = [];
-    let aidSeries = [];
 
     if (isKecamatan) {
       const desaNames = AppState.desa.map((d) => d.Nama_Desa);
-      areaLabels = desaNames.map((n) => n.length > 10 ? n.slice(0, 9) + '.' : n);
+      areaLabels = desaNames;
       ppksSeries = desaNames.map((n) => list.filter((r) => r.desa === n).length);
-      aidSeries = desaNames.map((n) => list.filter((r) => r.desa === n && Boolean(r.bantuanDiterima)).length);
     } else {
       const rtSet = Array.from(new Set(list.map((r) => r.rt || '001'))).sort();
       areaLabels = rtSet.length ? rtSet.map((rt) => `RT ${rt}`) : ['RT 001'];
       ppksSeries = rtSet.length ? rtSet.map((rt) => list.filter((r) => (r.rt || '001') === rt).length) : [0];
-      aidSeries = rtSet.length ? rtSet.map((rt) => list.filter((r) => (r.rt || '001') === rt && Boolean(r.bantuanDiterima)).length) : [0];
     }
 
     if (charts.area) charts.area.destroy();
@@ -977,29 +1018,21 @@
           {
             label: 'Total PPKS',
             data: ppksSeries,
-            borderColor: '#7C3AED',
-            backgroundColor: 'rgba(124, 58, 237, 0.18)',
+            borderColor: '#0EA5E9',
+            backgroundColor: 'rgba(14, 165, 233, 0.16)',
             fill: true,
-            tension: 0.4,
-            pointRadius: 2
-          },
-          {
-            label: 'Terima Bantuan',
-            data: aidSeries,
-            borderColor: '#14B8A6',
-            backgroundColor: 'rgba(20, 184, 166, 0.16)',
-            fill: true,
-            tension: 0.4,
-            pointRadius: 2
+            tension: 0.32,
+            pointRadius: 3,
+            pointBackgroundColor: '#0EA5E9'
           }
         ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { position: 'top', align: 'end', labels: { boxWidth: 8, usePointStyle: true, color: textMuted, font: { size: 11 } } } },
+        plugins: { legend: { display: false } },
         scales: {
-          x: { grid: { display: false }, ticks: { color: textMuted, font: { size: 10 } } },
+          x: { grid: { display: false }, ticks: { color: textMuted, font: { size: 9.5 }, maxRotation: 40 } },
           y: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0, color: textMuted, font: { size: 10.5 } } }
         }
       }
@@ -1007,12 +1040,15 @@
   }
 
   function renderDashProgramList() {
+    const total = AppState.ppks.length;
     const programs = [
-      { key: 'PKH', sub: 'Program Keluarga Harapan', icon: 'wallet', mint: false },
-      { key: 'BPNT', sub: 'Bantuan Pangan Non Tunai', icon: 'shopping-bag', mint: true },
-      { key: 'BPJS (APBN)', sub: 'Jaminan Kesehatan Nasional', icon: 'heart-pulse', mint: false },
-      { key: 'Rumah Tidak Layak Huni (RTLH)', sub: 'Bantuan Perbaikan Rumah', icon: 'home', mint: false },
-      { key: 'Sembako (APBD)', sub: 'Bantuan Pangan Daerah', icon: 'package', mint: true }
+      { key: 'PKH', label: 'PKH', icon: 'wallet', bg: 'rgba(79,70,229,0.12)', fg: '#4F46E5' },
+      { key: 'BPNT', label: 'BPNT', icon: 'shopping-bag', bg: 'rgba(14,165,233,0.14)', fg: '#0284C7' },
+      { key: 'BPJS (APBN)', label: 'BPJS (APBN)', icon: 'heart-pulse', bg: 'var(--bg-tint)', fg: 'var(--primary)' },
+      { key: 'BPJS (APBD)', label: 'BPJS (APBD)', icon: 'shield-plus', bg: 'var(--secondary-soft)', fg: 'var(--secondary-text)' },
+      { key: 'Rumah Tidak Layak Huni (RTLH)', label: 'Rumah Tidak Layak Huni (RTLH)', icon: 'home', bg: 'var(--warning-bg)', fg: 'var(--warning-text)' },
+      { key: 'Sembako (APBD)', label: 'Sembako (APBD)', icon: 'package', bg: 'rgba(14,165,233,0.12)', fg: '#0369A1' },
+      { key: 'Lain-lain', label: 'Lain-lain', icon: 'plus-circle', bg: 'var(--secondary-soft)', fg: 'var(--secondary-text)' }
     ];
 
     const listEl = document.getElementById('dash-program-list');
@@ -1020,16 +1056,21 @@
       const count = AppState.ppks.filter((r) =>
         (r.bantuanDiterima || '').split(',').map((s) => s.trim()).includes(p.key)
       ).length;
+      const pct = total ? Math.round((count / total) * 100) : 0;
       return `
-        <div class="program-row">
-          <div class="program-row-left">
-            <div class="program-icon ${p.mint ? 'mint' : ''}"><i data-lucide="${p.icon}" style="width:17px;height:17px;"></i></div>
-            <div style="min-width:0;">
-              <div style="font-weight:600;font-size:13px;">${escapeHtml(p.key)}</div>
-              <div style="font-size:11.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.sub)}</div>
+        <div class="program-progress-row">
+          <div class="program-progress-head">
+            <div class="program-row-left">
+              <div class="program-icon" style="width:30px;height:30px;border-radius:8px;background:${p.bg};color:${p.fg};">
+                <i data-lucide="${p.icon}" style="width:15px;height:15px;"></i>
+              </div>
+              <span style="font-weight:600;font-size:12.5px;">${escapeHtml(p.label)}</span>
             </div>
+            <span class="tabular-nums" style="font-size:12.5px;font-weight:600;">${count.toLocaleString('id-ID')} (${pct}%)</span>
           </div>
-          <strong class="font-display tabular-nums" style="font-size:15px;">${count.toLocaleString('id-ID')}</strong>
+          <div class="program-progress-track">
+            <div class="program-progress-fill" style="width:${pct}%;background:${p.fg};"></div>
+          </div>
         </div>
       `;
     }).join('');
@@ -1054,13 +1095,20 @@
     ];
   }
 
+  function parseCoord(val) {
+    if (val === '' || val == null) return null;
+    const n = Number(String(val).trim().replace(',', '.'));
+    return Number.isFinite(n) && n !== 0 ? n : null;
+  }
+
   function createFastTileLayer(mode = 'osm') {
     const lyrs = mode === 'sat' ? 'y' : 'm';
     return L.tileLayer(`https://mt{s}.google.com/vt/lyrs=${lyrs}&x={x}&y={y}&z={z}`, {
       subdomains: ['0', '1', '2', '3'],
       maxZoom: 20,
-      keepBuffer: 4,
-      updateWhenIdle: false,
+      keepBuffer: 2,
+      updateWhenIdle: true,
+      updateWhenZooming: false,
       attribution: '&copy; Google Maps'
     });
   }
@@ -1102,85 +1150,147 @@
   }
 
   function buildGmapsRouteUrl(lat, lng) {
-    return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+    const la = parseCoord(lat);
+    const lo = parseCoord(lng);
+    if (la == null || lo == null) return '#';
+    return `https://www.google.com/maps/dir/?api=1&destination=${la.toFixed(6)},${lo.toFixed(6)}&travelmode=driving`;
   }
 
   function createClusterIcon(cluster) {
     return L.divIcon({
-      html: `<div class="custom-cluster-icon" style="width:38px;height:38px;">${cluster.getChildCount()}</div>`,
+      html: `<div class="custom-cluster-icon" style="width:36px;height:36px;">${cluster.getChildCount()}</div>`,
       className: '',
-      iconSize: [38, 38]
+      iconSize: [36, 36]
     });
   }
 
   function buildPopupHtml(row) {
-    const aids = (row.bantuanDiterima || '').split(',').map((s) => s.trim()).filter(Boolean);
-    const aidHtml = aids.length
-      ? aids.slice(0, 3).map((a) => `<span class="badge badge-mint" style="font-size:10.5px;">${escapeHtml(a)}</span>`).join(' ')
-      : '<span class="badge badge-neutral" style="font-size:10.5px;">Belum ada bantuan</span>';
     const gmapsUrl = buildGmapsRouteUrl(row.latitude, row.longitude);
-
     const photoHtml = row.fotoUrl
       ? `<button type="button" data-popup-photo="${escapeHtml(row.fotoUrl)}" data-popup-name="${escapeHtml(row.nama)}" style="padding:0;border:none;background:none;cursor:pointer;width:100%;border-radius:10px;overflow:hidden;border:1px solid var(--border-subtle);">
-           <img src="${escapeHtml(row.fotoUrl)}" alt="Kondisi ${escapeHtml(row.nama)}" style="width:100%;height:120px;object-fit:cover;display:block;" />
+           <img src="${escapeHtml(row.fotoUrl)}" alt="Kondisi ${escapeHtml(row.nama)}" style="width:100%;height:110px;object-fit:cover;display:block;" />
          </button>`
-      : `<div style="padding:10px;border-radius:10px;background:var(--bg-surface-soft);color:var(--text-muted);font-size:11.5px;text-align:center;">Foto kondisi belum tersedia</div>`;
+      : '';
 
     return `
-      <div style="display:flex;flex-direction:column;gap:8px;min-width:250px;">
+      <div style="display:flex;flex-direction:column;gap:6px;min-width:240px;">
         ${photoHtml}
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <span class="badge badge-violet">${escapeHtml(row.idPpks)}</span>
-          <span style="font-size:11.5px;color:#64748B;">Desa ${escapeHtml(row.desa)} • RT ${escapeHtml(row.rt || '001')}</span>
-        </div>
         <div style="font-weight:700;font-size:15px;line-height:1.25;">${escapeHtml(row.nama)}</div>
-        <div style="font-size:12px;color:#64748B;">${escapeHtml(row.alamat || '-')}</div>
-        <div>
-          <span class="badge badge-violet" style="font-size:10.5px;">${escapeHtml(row.jenisPpks)}</span>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:4px;">${aidHtml}</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px;">
-          <button type="button" class="btn btn-outline btn-sm" data-popup-detail="${escapeHtml(row.idPpks)}" style="min-height:34px;">
-            Detail Warga
-          </button>
-          <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="min-height:34px;color:#fff;">
+        <div style="font-size:12px;font-weight:600;color:var(--primary);">${escapeHtml(row.desa)} &bull; RT ${escapeHtml(row.rt || '001')}</div>
+        <div style="font-size:12px;color:#475569;"><strong>Alamat:</strong> ${escapeHtml(row.alamat || '-')}</div>
+        <div style="font-size:12px;color:#475569;"><strong>Jenis PPKS:</strong> ${escapeHtml(row.jenisPpks)}</div>
+        <div style="font-size:12px;color:#475569;"><strong>Bantuan:</strong> ${escapeHtml(row.bantuanDiterima || 'Belum ada')}</div>
+        <div style="display:flex;gap:6px;margin-top:4px;">
+          <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="flex:1;min-height:34px;color:#fff;">
             ${buildRouteIconSvg()}
-            <span>Rute Maps</span>
+            <span>Navigasi ke Lokasi</span>
           </a>
+          <button type="button" class="btn btn-outline btn-sm" data-popup-detail="${escapeHtml(row.idPpks)}" style="min-height:34px;">
+            Detail
+          </button>
         </div>
       </div>
     `;
   }
 
+  function resolveDesaCoords(desaName) {
+    const targetName = String(desaName || '').trim().toLowerCase();
+    const obj = AppState.desa.find((d) => String(d.Nama_Desa || '').trim().toLowerCase() === targetName);
+    let lat = obj ? parseCoord(obj.Lat_Pusat) : null;
+    let lng = obj ? parseCoord(obj.Lng_Pusat) : null;
+
+    if (lat == null || lng == null) {
+      const sample = AppState.ppks.find(
+        (r) => String(r.desa || '').trim().toLowerCase() === targetName && parseCoord(r.latitude) != null && parseCoord(r.longitude) != null
+      );
+      if (sample) {
+        lat = parseCoord(sample.latitude);
+        lng = parseCoord(sample.longitude);
+      } else {
+        lat = parseCoord(AppState.config.KECAMATAN_LAT) || -3.3219;
+        lng = parseCoord(AppState.config.KECAMATAN_LNG) || 114.98765;
+      }
+    }
+    return [lat, lng];
+  }
+
   function initOrRefreshPreviewMap() {
     if (!window.L) return;
-    const [lat, lng, zoom] = getDefaultMapCenter();
+    const selDesa = document.getElementById('dash-map-select-desa').value;
+    let [lat, lng, zoom] = getDefaultMapCenter();
+    if (selDesa) {
+      [lat, lng] = resolveDesaCoords(selDesa);
+      zoom = 14;
+    }
+
     if (!previewMap) {
-      previewMap = L.map('dashboard-preview-map', { zoomControl: false, attributionControl: false }).setView([lat, lng], zoom);
-      createFastTileLayer('osm').addTo(previewMap);
-      previewCluster = L.markerClusterGroup({ chunkedLoading: true, iconCreateFunction: createClusterIcon });
+      previewMap = L.map('dashboard-preview-map', {
+        zoomControl: true,
+        attributionControl: true,
+        fadeAnimation: false,
+        preferCanvas: true
+      }).setView([lat, lng], zoom);
+      previewTileLayers.osm = createFastTileLayer('osm');
+      previewTileLayers.sat = createFastTileLayer('sat');
+      previewTileLayers.osm.addTo(previewMap);
+      previewCluster = L.markerClusterGroup({
+        chunkedLoading: true,
+        animate: false,
+        animateAddingMarkers: false,
+        disableClusteringAtZoom: 14,
+        maxClusterRadius: 40,
+        iconCreateFunction: createClusterIcon
+      });
       previewMap.addLayer(previewCluster);
     }
+
     previewCluster.clearLayers();
-    AppState.ppks.forEach((r) => {
-      if (r.latitude != null && r.longitude != null) {
-        const m = L.marker([r.latitude, r.longitude], { icon: createPinIcon(r.kelompokPpks) });
-        m.bindPopup(buildPopupHtml(r), { maxWidth: 300 });
-        previewCluster.addLayer(m);
-      }
+    const visibleList = AppState.ppks.filter((r) => {
+      const la = parseCoord(r.latitude);
+      const lo = parseCoord(r.longitude);
+      if (la == null || lo == null) return false;
+      if (selDesa && r.desa !== selDesa) return false;
+      return true;
     });
-    previewMap.setView([lat, lng], zoom);
+
+    visibleList.forEach((r) => {
+      const m = L.marker([parseCoord(r.latitude), parseCoord(r.longitude)], { icon: createPinIcon(r.kelompokPpks) });
+      m.bindPopup(buildPopupHtml(r), { maxWidth: 290 });
+      previewCluster.addLayer(m);
+    });
+
+    previewMap.invalidateSize(false);
+    previewMap.setView([lat, lng], zoom, { animate: false });
+  }
+
+  function switchPreviewLayer(layerKey) {
+    AppState.previewLayer = layerKey;
+    const btn = document.getElementById('dash-btn-map-layer');
+    if (btn) btn.classList.toggle('is-sat', layerKey === 'sat');
+    if (!previewMap) return;
+    Object.values(previewTileLayers).forEach((l) => previewMap.removeLayer(l));
+    previewTileLayers[layerKey].addTo(previewMap);
   }
 
   function initOrRefreshMainMap() {
     if (!window.L) return;
     const [lat, lng, zoom] = getDefaultMapCenter();
     if (!mainMap) {
-      mainMap = L.map('main-map', { preferCanvas: true }).setView([lat, lng], zoom);
+      mainMap = L.map('main-map', {
+        preferCanvas: true,
+        fadeAnimation: false
+      }).setView([lat, lng], zoom);
       mainTileLayers.osm = createFastTileLayer('osm');
       mainTileLayers.sat = createFastTileLayer('sat');
       mainTileLayers.osm.addTo(mainMap);
-      mainCluster = L.markerClusterGroup({ chunkedLoading: true, iconCreateFunction: createClusterIcon });
+      mainCluster = L.markerClusterGroup({
+        chunkedLoading: true,
+        animate: false,
+        animateAddingMarkers: false,
+        disableClusteringAtZoom: 14,
+        maxClusterRadius: 40,
+        iconCreateFunction: createClusterIcon
+      });
       mainMap.addLayer(mainCluster);
     }
     mainMap.invalidateSize(false);
@@ -1195,8 +1305,8 @@
 
   function switchMapLayer(layerKey) {
     AppState.mapLayer = layerKey;
-    document.getElementById('btn-layer-osm').classList.toggle('active', layerKey === 'osm');
-    document.getElementById('btn-layer-sat').classList.toggle('active', layerKey === 'sat');
+    const btn = document.getElementById('btn-toggle-map-layer');
+    if (btn) btn.classList.toggle('is-sat', layerKey === 'sat');
     if (!mainMap) return;
     Object.values(mainTileLayers).forEach((l) => mainMap.removeLayer(l));
     mainTileLayers[layerKey].addTo(mainMap);
@@ -1204,38 +1314,19 @@
 
   function flyMapToKecamatan() {
     if (!mainMap) return;
-    document.getElementById('btn-map-all').classList.add('active');
     mainMap.invalidateSize(false);
     mainMap.setView(
-      [Number(AppState.config.KECAMATAN_LAT) || -3.3219, Number(AppState.config.KECAMATAN_LNG) || 114.98765],
+      [parseCoord(AppState.config.KECAMATAN_LAT) || -3.3219, parseCoord(AppState.config.KECAMATAN_LNG) || 114.98765],
       12,
-      { animate: true, duration: 0.35 }
+      { animate: false }
     );
   }
 
   function flyMapToDesa(desaName) {
     if (!mainMap) return;
-    document.getElementById('btn-map-all').classList.remove('active');
-    const targetName = String(desaName || '').trim().toLowerCase();
-    const obj = AppState.desa.find((d) => String(d.Nama_Desa || '').trim().toLowerCase() === targetName);
-    let lat = obj ? Number(obj.Lat_Pusat) : NaN;
-    let lng = obj ? Number(obj.Lng_Pusat) : NaN;
-
-    if (Number.isNaN(lat) || Number.isNaN(lng) || !lat || !lng) {
-      const sample = AppState.ppks.find(
-        (r) => String(r.desa || '').trim().toLowerCase() === targetName && r.latitude != null && r.longitude != null
-      );
-      if (sample) {
-        lat = Number(sample.latitude);
-        lng = Number(sample.longitude);
-      } else {
-        lat = Number(AppState.config.KECAMATAN_LAT) || -3.3219;
-        lng = Number(AppState.config.KECAMATAN_LNG) || 114.98765;
-      }
-    }
-
+    const [lat, lng] = resolveDesaCoords(desaName);
     mainMap.invalidateSize(false);
-    mainMap.setView([lat, lng], 14, { animate: true, duration: 0.35 });
+    mainMap.setView([lat, lng], 14, { animate: false });
   }
 
   function renderMainMapMarkers() {
@@ -1246,7 +1337,7 @@
     const fBantuan = document.getElementById('map-filter-bantuan').value;
 
     const filtered = AppState.ppks.filter((r) => {
-      if (r.latitude == null || r.longitude == null) return false;
+      if (parseCoord(r.latitude) == null || parseCoord(r.longitude) == null) return false;
       if (fDesa && r.desa !== fDesa) return false;
       if (fKelompok && r.kelompokPpks !== fKelompok) return false;
       if (fJenis && r.jenisPpks !== fJenis) return false;
@@ -1256,10 +1347,13 @@
 
     mainCluster.clearLayers();
     filtered.forEach((r) => {
-      const m = L.marker([r.latitude, r.longitude], { icon: createPinIcon(r.kelompokPpks) });
-      m.bindPopup(buildPopupHtml(r), { maxWidth: 300 });
+      const m = L.marker([parseCoord(r.latitude), parseCoord(r.longitude)], { icon: createPinIcon(r.kelompokPpks) });
+      m.bindPopup(buildPopupHtml(r), { maxWidth: 290 });
       mainCluster.addLayer(m);
     });
+
+    const countEl = document.getElementById('main-map-count');
+    if (countEl) countEl.textContent = filtered.length.toLocaleString('id-ID');
   }
 
   function initOrRefreshPickerMap() {
@@ -1267,11 +1361,11 @@
     const latInput = document.getElementById('inp-lat');
     const lngInput = document.getElementById('inp-lng');
     const [defLat, defLng] = getDefaultMapCenter();
-    const lat = Number(latInput.value) || defLat;
-    const lng = Number(lngInput.value) || defLng;
+    const lat = parseCoord(latInput.value) || defLat;
+    const lng = parseCoord(lngInput.value) || defLng;
 
     if (!pickerMap) {
-      pickerMap = L.map('picker-map').setView([lat, lng], 14);
+      pickerMap = L.map('picker-map', { fadeAnimation: false }).setView([lat, lng], 15);
       createFastTileLayer('osm').addTo(pickerMap);
       pickerMarker = L.marker([lat, lng], { draggable: true }).addTo(pickerMap);
       pickerMarker.on('dragend', () => {
@@ -1287,15 +1381,40 @@
     }
     pickerMap.invalidateSize(false);
     pickerMarker.setLatLng([lat, lng]);
-    pickerMap.setView([lat, lng], 14);
+    pickerMap.setView([lat, lng], 15, { animate: false });
   }
 
   function syncMarkerFromInputs() {
-    const lat = Number(document.getElementById('inp-lat').value);
-    const lng = Number(document.getElementById('inp-lng').value);
-    if (pickerMap && pickerMarker && !Number.isNaN(lat) && !Number.isNaN(lng)) {
+    const lat = parseCoord(document.getElementById('inp-lat').value);
+    const lng = parseCoord(document.getElementById('inp-lng').value);
+    if (pickerMap && pickerMarker && lat != null && lng != null) {
       pickerMarker.setLatLng([lat, lng]);
-      pickerMap.panTo([lat, lng]);
+      pickerMap.setView([lat, lng], Math.max(pickerMap.getZoom() || 15, 15), { animate: false });
+    }
+  }
+
+  function updateGpsStrip(text, stateClass = '') {
+    const box = document.getElementById('gps-accuracy-info');
+    const lbl = document.getElementById('gps-accuracy-text');
+    if (!box || !lbl) return;
+    box.className = `gps-accuracy-strip ${stateClass}`.trim();
+    lbl.textContent = text;
+  }
+
+  function drawPickerAccuracy(lat, lng, accuracyMeters) {
+    if (!pickerMap) return;
+    if (pickerAccuracyCircle) {
+      pickerMap.removeLayer(pickerAccuracyCircle);
+      pickerAccuracyCircle = null;
+    }
+    if (accuracyMeters && accuracyMeters < 1000) {
+      pickerAccuracyCircle = L.circle([lat, lng], {
+        radius: accuracyMeters,
+        color: '#6D28D9',
+        fillColor: '#6D28D9',
+        fillOpacity: 0.12,
+        weight: 1.5
+      }).addTo(pickerMap);
     }
   }
 
@@ -1304,18 +1423,102 @@
       showToast('Browser tidak mendukung GPS Geolocation.', 'warning');
       return;
     }
-    showToast('Mengambil titik koordinat GPS...', 'info');
+    updateGpsStrip('Membaca posisi GPS terbaru...');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const lat = pos.coords.latitude.toFixed(6);
         const lng = pos.coords.longitude.toFixed(6);
+        const acc = Math.round(pos.coords.accuracy || 0);
         document.getElementById('inp-lat').value = lat;
         document.getElementById('inp-lng').value = lng;
         syncMarkerFromInputs();
-        showToast(`Lokasi GPS berhasil diambil (${lat}, ${lng}).`, 'success');
+        drawPickerAccuracy(Number(lat), Number(lng), acc);
+        const isGood = acc > 0 && acc <= 25;
+        updateGpsStrip(
+          `Akurasi GPS: ±${acc} meter${isGood ? ' (Presisi Baik)' : ' — tekan Kalibrasi GPS atau geser pin bila melenceng'}.`,
+          isGood ? 'good' : 'warn'
+        );
+        showToast(`Lokasi GPS diambil (±${acc} m).`, 'success');
       },
-      () => showToast('Gagal membaca GPS. Pastikan izin lokasi diaktifkan.', 'error'),
-      { enableHighAccuracy: true, timeout: 10000 }
+      () => {
+        updateGpsStrip('Gagal membaca GPS. Pastikan izin lokasi aktif.', 'warn');
+        showToast('Gagal membaca GPS. Pastikan izin lokasi diaktifkan.', 'error');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  }
+
+  function handleCalibrateGPS() {
+    if (!navigator.geolocation) {
+      showToast('Browser tidak mendukung GPS Geolocation.', 'warning');
+      return;
+    }
+    if (gpsWatchId !== null) {
+      navigator.geolocation.clearWatch(gpsWatchId);
+      gpsWatchId = null;
+    }
+
+    const btn = document.getElementById('btn-calibrate-gps');
+    btn.disabled = true;
+    btn.innerHTML = '<span>Mengkalibrasi...</span>';
+    updateGpsStrip('Mengkalibrasi sinyal satelit GPS (mengambil sampel terbaik)...');
+
+    let bestPos = null;
+    let sampleCount = 0;
+
+    const finishCalibration = () => {
+      if (gpsWatchId !== null) {
+        navigator.geolocation.clearWatch(gpsWatchId);
+        gpsWatchId = null;
+      }
+      btn.disabled = false;
+      btn.innerHTML = '<i data-lucide="refresh-cw" style="width:14px;height:14px;"></i><span>Kalibrasi / Refresh GPS</span>';
+      refreshIcons();
+
+      if (bestPos) {
+        const lat = bestPos.coords.latitude.toFixed(6);
+        const lng = bestPos.coords.longitude.toFixed(6);
+        const acc = Math.round(bestPos.coords.accuracy || 0);
+        document.getElementById('inp-lat').value = lat;
+        document.getElementById('inp-lng').value = lng;
+        syncMarkerFromInputs();
+        drawPickerAccuracy(Number(lat), Number(lng), acc);
+        const isGood = acc <= 25;
+        updateGpsStrip(
+          `Kalibrasi selesai (${sampleCount} sampel) • Akurasi terbaik: ±${acc} meter.`,
+          isGood ? 'good' : 'warn'
+        );
+        showToast(`Kalibrasi GPS selesai! Akurasi terbaik ±${acc} meter.`, 'success');
+      } else {
+        updateGpsStrip('Kalibrasi gagal. Aktifkan GPS perangkat atau geser pin secara manual.', 'warn');
+        showToast('Tidak dapat memperoleh sinyal GPS.', 'error');
+      }
+    };
+
+    const timerId = setTimeout(finishCalibration, 7000);
+
+    gpsWatchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        sampleCount += 1;
+        if (!bestPos || pos.coords.accuracy < bestPos.coords.accuracy) {
+          bestPos = pos;
+          const accNow = Math.round(pos.coords.accuracy || 0);
+          document.getElementById('inp-lat').value = pos.coords.latitude.toFixed(6);
+          document.getElementById('inp-lng').value = pos.coords.longitude.toFixed(6);
+          syncMarkerFromInputs();
+          drawPickerAccuracy(pos.coords.latitude, pos.coords.longitude, accNow);
+          updateGpsStrip(`Kalibrasi berjalan (sampel #${sampleCount}) • Akurasi saat ini: ±${accNow} m...`);
+        }
+        if (bestPos && bestPos.coords.accuracy <= 12 && sampleCount >= 2) {
+          clearTimeout(timerId);
+          finishCalibration();
+        }
+      },
+      () => {
+        clearTimeout(timerId);
+        finishCalibration();
+      },
+      { enableHighAccuracy: true, timeout: 7000, maximumAge: 0 }
     );
   }
 
@@ -1372,7 +1575,7 @@
         ? aids.map((a) => `<span class="badge badge-mint">${escapeHtml(a)}</span>`).join(' ')
         : '<span class="badge badge-neutral">-</span>';
 
-      const hasCoords = r.latitude != null && r.longitude != null;
+      const hasCoords = parseCoord(r.latitude) != null && parseCoord(r.longitude) != null;
       const routeBtn = hasCoords
         ? `<a href="${buildGmapsRouteUrl(r.latitude, r.longitude)}" target="_blank" rel="noopener noreferrer" class="btn-rute-maps" title="Buka Rute Google Maps Langsung ke Lokasi">
              ${buildRouteIconSvg()}
@@ -1629,6 +1832,11 @@
     document.getElementById('ppks-form').reset();
     document.getElementById('inp-id-ppks').value = '';
     document.getElementById('form-page-title').textContent = 'Tambah Data PPKS';
+    if (pickerMap && pickerAccuracyCircle) {
+      pickerMap.removeLayer(pickerAccuracyCircle);
+      pickerAccuracyCircle = null;
+    }
+    updateGpsStrip('Klik "Kalibrasi / Refresh GPS" untuk membaca akurasi terbaik, atau geser pin di peta.');
     clearPhotoPreview();
     AppState.pendingPhotoRemoved = false;
 

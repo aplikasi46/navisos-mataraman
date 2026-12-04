@@ -1828,13 +1828,204 @@ html[data-theme="dark"] .btn-rute-maps:hover {
   transform: scale(1.14) translateY(-2px);
 }
 
+/* ============================================================================
+   Dashboard V2 (Sesuai Referensi Gambar + Dark Mode)
+   ============================================================================ */
+.dash-insight-banner {
+  background: var(--bg-tint);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dash-insight-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--primary);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dash-insight-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--primary);
+  margin-bottom: 3px;
+}
+
+.kpi-hero-card {
+  background: linear-gradient(135deg, #4F46E5 0%, #6D28D9 100%);
+  color: #FFFFFF;
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  box-shadow: 0 8px 22px rgba(79, 70, 229, 0.25);
+}
+
+.kpi-stat-card {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.donut-bottom-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 16px;
+  padding-top: 4px;
+}
+
+.donut-bottom-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.program-progress-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.program-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.program-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--bg-surface-soft);
+  overflow: hidden;
+}
+
+.program-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 0.35s ease;
+}
+
+/* ============================================================================
+   Peta Sebaran V2 & Map Layer Toggle FAB
+   ============================================================================ */
+.peta-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.peta-legend-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.peta-legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.peta-legend-items span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-layer-fab {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 450;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-md);
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.15s ease;
+}
+
+.map-layer-fab:hover {
+  background: var(--bg-tint);
+  color: var(--primary);
+  transform: scale(1.04);
+}
+
+.map-layer-fab.is-sat {
+  background: var(--primary);
+  color: #FFFFFF;
+  border-color: var(--primary);
+}
+
+/* GPS Calibration Strip */
+.gps-accuracy-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--bg-surface-soft);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+.gps-accuracy-strip.good {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border-color: transparent;
+}
+.gps-accuracy-strip.warn {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border-color: transparent;
+}
+
 @media (max-width: 1100px) {
   .data-filter-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+  .peta-filter-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 @media (max-width: 600px) {
-  .data-filter-grid {
+  .data-filter-grid,
+  .peta-filter-grid {
     grid-template-columns: 1fr;
   }
 }
