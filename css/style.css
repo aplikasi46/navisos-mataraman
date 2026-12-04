@@ -1469,7 +1469,7 @@ html[data-theme="dark"] .leaflet-control-attribution {
 }
 
 .picker-map-box {
-  height: 200px;
+  height: 235px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   overflow: hidden;
@@ -1995,6 +1995,60 @@ html[data-theme="dark"] .btn-rute-maps:hover {
   background: var(--primary);
   color: #FFFFFF;
   border-color: var(--primary);
+}
+
+.map-zoom-group {
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+}
+
+.map-zoom-btn {
+  width: 38px;
+  height: 35px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.map-zoom-btn + .map-zoom-btn {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.map-zoom-btn:hover {
+  background: var(--bg-tint);
+  color: var(--primary);
+}
+
+.full-map-container.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh !important;
+  min-height: 100vh !important;
+  z-index: 95;
+  border-radius: 0;
+  border: none;
+}
+
+.map-fullscreen-btn.is-fullscreen-active {
+  width: auto;
+  padding: 0 12px;
+  gap: 6px;
+  background: var(--primary);
+  color: #FFFFFF;
+  border-color: var(--primary);
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .mobile-bottom-nav.is-tamu {

@@ -425,13 +425,24 @@
               </div>
               <div class="preview-map-wrap" style="height:310px;">
                 <div id="dashboard-preview-map"></div>
-                <div class="map-fab-stack">
-                  <button type="button" id="dash-btn-map-layer" class="map-layer-fab-btn" title="Ganti Peta Jalan / Satelit" aria-label="Ganti layer peta dashboard">
+                <div class="map-fab-stack" aria-label="Kontrol Peta Dashboard">
+                  <button type="button" class="map-layer-fab-btn" data-map-target="preview" data-map-ctrl="layer" title="Pengalih Tema Peta (Jalan / Satelit)" aria-label="Pengalih Tema Peta">
                     <i data-lucide="layers" style="width:17px;height:17px;"></i>
                   </button>
-                  <button type="button" id="dash-btn-map-symbols" class="map-layer-fab-btn" title="Tampilkan / Kosongkan Keterangan Simbol Peta" aria-label="Kosongkan keterangan simbol peta dashboard">
-                    <i data-lucide="eye-off" style="width:17px;height:17px;"></i>
+                  <button type="button" class="map-layer-fab-btn" data-map-target="preview" data-map-ctrl="symbols" title="Menampilkan Semua Atribut (Klik untuk hanya jalan saja)" aria-label="Pengalih Atribut Peta">
+                    <i data-lucide="eye" style="width:17px;height:17px;"></i>
                   </button>
+                  <button type="button" class="map-layer-fab-btn" data-map-target="preview" data-map-ctrl="focus" title="Fokus Titik Lokasi Utama" aria-label="Fokus Titik Peta">
+                    <i data-lucide="crosshair" style="width:17px;height:17px;"></i>
+                  </button>
+                  <div class="map-zoom-group" role="group" aria-label="Perbesar dan Perkecil Peta">
+                    <button type="button" class="map-zoom-btn" data-map-target="preview" data-map-ctrl="zoom-in" title="Perbesar Peta" aria-label="Perbesar Peta">
+                      <i data-lucide="plus" style="width:16px;height:16px;"></i>
+                    </button>
+                    <button type="button" class="map-zoom-btn" data-map-target="preview" data-map-ctrl="zoom-out" title="Perkecil Peta" aria-label="Perkecil Peta">
+                      <i data-lucide="minus" style="width:16px;height:16px;"></i>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -507,28 +518,37 @@
                 <span><i class="legend-dot" style="background:#4F46E5;"></i>Lansia &amp; Disabilitas (2 jenis)</span>
                 <span><i class="legend-dot" style="background:#EA580C;"></i>Ketunaan Sosial (11 jenis)</span>
                 <span><i class="legend-dot" style="background:#0D9488;"></i>Kerentanan &amp; Bencana (6 jenis)</span>
-                <span><i class="legend-dot" style="background:#DC2626;"></i>Kantor Kec. Mataraman</span>
+                <span id="peta-legend-anchor"><i class="legend-dot" style="background:#DC2626;"></i>Kantor Kec. Mataraman</span>
               </div>
-              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
-                <button type="button" id="btn-toggle-map-symbols" class="btn btn-outline btn-sm" title="Sembunyikan atau tampilkan keterangan/simbol bawaan peta agar titik PPKS lebih jelas">
-                  <i data-lucide="eye-off" style="width:14px;height:14px;"></i>
-                  <span id="lbl-map-symbols">Kosongkan Simbol Peta</span>
-                </button>
-                <div style="font-size:12.5px;font-weight:600;color:var(--primary);">
-                  Menampilkan <span id="main-map-count">0</span> titik lokasi
-                </div>
+              <div style="font-size:12.5px;font-weight:600;color:var(--primary);">
+                Menampilkan <span id="main-map-count">0</span> titik lokasi
               </div>
             </div>
           </div>
 
-          <div class="full-map-container">
+          <div class="full-map-container" id="main-map-container">
             <div id="main-map"></div>
-            <div class="map-fab-stack">
-              <button type="button" id="btn-toggle-map-layer" class="map-layer-fab-btn" title="Ganti Peta Jalan / Satelit" aria-label="Ganti tampilan peta jalan atau satelit">
-                <i data-lucide="layers" style="width:18px;height:18px;"></i>
+            <div class="map-fab-stack" aria-label="Kontrol Peta Sebaran">
+              <button type="button" class="map-layer-fab-btn" data-map-target="main" data-map-ctrl="layer" title="Pengalih Tema Peta (Jalan / Satelit)" aria-label="Pengalih Tema Peta">
+                <i data-lucide="layers" style="width:17px;height:17px;"></i>
               </button>
-              <button type="button" id="btn-map-center-office" class="map-layer-fab-btn" title="Pusatkan ke Kantor Kecamatan Mataraman" aria-label="Pusatkan peta ke Kantor Kecamatan Mataraman">
-                <i data-lucide="landmark" style="width:17px;height:17px;"></i>
+              <button type="button" class="map-layer-fab-btn" data-map-target="main" data-map-ctrl="symbols" title="Menampilkan Semua Atribut (Klik untuk hanya jalan saja)" aria-label="Pengalih Atribut Peta">
+                <i data-lucide="eye" style="width:17px;height:17px;"></i>
+              </button>
+              <button type="button" class="map-layer-fab-btn" data-map-target="main" data-map-ctrl="focus" title="Fokus Titik Lokasi Utama" aria-label="Fokus Titik Peta">
+                <i data-lucide="crosshair" style="width:17px;height:17px;"></i>
+              </button>
+              <div class="map-zoom-group" role="group" aria-label="Perbesar dan Perkecil Peta">
+                <button type="button" class="map-zoom-btn" data-map-target="main" data-map-ctrl="zoom-in" title="Perbesar Peta" aria-label="Perbesar Peta">
+                  <i data-lucide="plus" style="width:16px;height:16px;"></i>
+                </button>
+                <button type="button" class="map-zoom-btn" data-map-target="main" data-map-ctrl="zoom-out" title="Perkecil Peta" aria-label="Perkecil Peta">
+                  <i data-lucide="minus" style="width:16px;height:16px;"></i>
+                </button>
+              </div>
+              <button type="button" id="btn-map-fullscreen" class="map-layer-fab-btn map-fullscreen-btn" data-map-target="main" data-map-ctrl="fullscreen" title="Perbesar Peta Layar Penuh" aria-label="Perbesar peta layar penuh">
+                <i data-lucide="maximize-2" style="width:17px;height:17px;"></i>
+                <span class="fullscreen-back-lbl hidden">Kembali</span>
               </button>
             </div>
           </div>
@@ -778,6 +798,25 @@
                   </div>
                   <div class="picker-map-box">
                     <div id="picker-map"></div>
+                    <div class="map-fab-stack" aria-label="Kontrol Peta Lokasi">
+                      <button type="button" class="map-layer-fab-btn" data-map-target="picker" data-map-ctrl="layer" title="Pengalih Tema Peta (Jalan / Satelit)" aria-label="Pengalih Tema Peta">
+                        <i data-lucide="layers" style="width:17px;height:17px;"></i>
+                      </button>
+                      <button type="button" class="map-layer-fab-btn" data-map-target="picker" data-map-ctrl="symbols" title="Menampilkan Semua Atribut (Klik untuk hanya jalan saja)" aria-label="Pengalih Atribut Peta">
+                        <i data-lucide="eye" style="width:17px;height:17px;"></i>
+                      </button>
+                      <button type="button" class="map-layer-fab-btn" data-map-target="picker" data-map-ctrl="focus" title="Fokus Titik Pin Warga" aria-label="Fokus Titik Pin">
+                        <i data-lucide="crosshair" style="width:17px;height:17px;"></i>
+                      </button>
+                      <div class="map-zoom-group" role="group" aria-label="Perbesar dan Perkecil Peta">
+                        <button type="button" class="map-zoom-btn" data-map-target="picker" data-map-ctrl="zoom-in" title="Perbesar Peta" aria-label="Perbesar Peta">
+                          <i data-lucide="plus" style="width:16px;height:16px;"></i>
+                        </button>
+                        <button type="button" class="map-zoom-btn" data-map-target="picker" data-map-ctrl="zoom-out" title="Perkecil Peta" aria-label="Perkecil Peta">
+                          <i data-lucide="minus" style="width:16px;height:16px;"></i>
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
 

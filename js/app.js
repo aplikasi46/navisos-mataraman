@@ -56,10 +56,12 @@
     currentSection: 'dashboard',
     dataPage: 1,
     masterTab: 'DESA',
-    mapLayer: 'osm',
-    mapHideSymbols: false,
-    previewLayer: 'osm',
-    previewHideSymbols: false,
+    isMapFullscreen: false,
+    mapPrefs: {
+      preview: { layer: 'osm', hideSymbols: false },
+      main: { layer: 'osm', hideSymbols: false },
+      picker: { layer: 'osm', hideSymbols: false }
+    },
     pendingPhotoBase64: '',
     pendingPhotoRemoved: false,
     pendingPdfDoc: null,
@@ -71,12 +73,13 @@
   let previewMap = null;
   let previewCluster = null;
   let previewTileLayer = null;
-  let previewOfficeMarker = null;
+  let previewAnchorMarker = null;
   let mainMap = null;
   let mainCluster = null;
   let mainTileLayer = null;
-  let mainOfficeMarker = null;
+  let mainAnchorMarker = null;
   let pickerMap = null;
+  let pickerTileLayer = null;
   let pickerMarker = null;
   let pickerAccuracyCircle = null;
   let gpsWatchId = null;
@@ -153,8 +156,9 @@
     storeSet('theme', next);
     if (AppState.user) {
       renderCharts();
-      if (AppState.previewHideSymbols) applyPreviewTiles();
-      if (AppState.mapHideSymbols) applyMainMapTiles();
+      ['preview', 'main', 'picker'].forEach((t) => {
+        if (AppState.mapPrefs[t].hideSymbols) applyMapTiles(t);
+      });
     }
   }
 
@@ -374,24 +378,19 @@
       document.getElementById('dash-btn-kec').classList.toggle('active', !hasDesa);
       initOrRefreshPreviewMap();
     });
-    document.getElementById('dash-btn-map-layer').addEventListener('click', () => {
-      switchPreviewLayer(AppState.previewLayer === 'osm' ? 'sat' : 'osm');
-    });
-    document.getElementById('dash-btn-map-symbols').addEventListener('click', () => {
-      togglePreviewSymbols();
+    // Unified Map Controls (Dashboard Preview, Peta Sebaran, Input Picker)
+    document.querySelectorAll('[data-map-target][data-map-ctrl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        handleMapControl(btn.getAttribute('data-map-target'), btn.getAttribute('data-map-ctrl'));
+      });
     });
 
-    // Peta Sebaran Controls
-    document.getElementById('btn-toggle-map-layer').addEventListener('click', () => {
-      switchMapLayer(AppState.mapLayer === 'osm' ? 'sat' : 'osm');
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && AppState.isMapFullscreen) {
+        setMainMapFullscreen(false);
+      }
     });
-    document.getElementById('btn-toggle-map-symbols').addEventListener('click', () => {
-      toggleMainMapSymbols();
-    });
-    document.getElementById('btn-map-center-office').addEventListener('click', () => {
-      flyMapToKecamatan();
-      if (mainOfficeMarker) mainOfficeMarker.openPopup();
-    });
+
     document.getElementById('map-select-desa').addEventListener('change', (e) => {
       const desaName = e.target.value;
       if (desaName) flyMapToDesa(desaName);
@@ -684,6 +683,13 @@
     // Isolasi kontrol mode Kecamatan/Desa pada Dashboard untuk ADMIN_DESA
     const dashModeWrap = document.getElementById('dash-map-mode-wrap');
     if (dashModeWrap) dashModeWrap.classList.toggle('hidden', isDesa);
+
+    const legendAnchor = document.getElementById('peta-legend-anchor');
+    if (legendAnchor) {
+      legendAnchor.innerHTML = isDesa
+        ? `<i class="legend-dot" style="background:#DC2626;"></i>Pusat Desa ${escapeHtml(AppState.user.desaBinaan)}`
+        : `<i class="legend-dot" style="background:#DC2626;"></i>Kantor Kec. Mataraman`;
+    }
   }
 
   // ==========================================================================
@@ -697,6 +703,14 @@
     if (section === 'pengaturan' && AppState.user && AppState.user.role !== 'ADMIN_KECAMATAN') {
       showToast('Akses ditolak: menu Pengaturan khusus Admin Kecamatan.', 'warning');
       section = 'dashboard';
+    }
+
+    if (AppState.currentSection === 'input' && section !== 'input' && gpsWatchId !== null) {
+      navigator.geolocation.clearWatch(gpsWatchId);
+      gpsWatchId = null;
+    }
+    if (AppState.currentSection === 'peta' && section !== 'peta' && AppState.isMapFullscreen) {
+      setMainMapFullscreen(false);
     }
 
     AppState.currentSection = section;
@@ -1178,8 +1192,36 @@
     });
   }
 
-  function createOfficeMarker(targetMap) {
-    const officeIcon = L.divIcon({
+  function getRoleAnchorMeta() {
+    const isDesaOnly = AppState.user && AppState.user.role === 'ADMIN_DESA';
+    if (isDesaOnly) {
+      const myDesaName = AppState.user.desaBinaan || '';
+      const [dLat, dLng] = resolveDesaCoords(myDesaName);
+      return {
+        lat: dLat,
+        lng: dLng,
+        zoom: 14,
+        badge: 'Pusat Wilayah Desa',
+        title: `Pusat Desa ${myDesaName}`,
+        subtitle: 'Kecamatan Mataraman, Kabupaten Banjar',
+        routeLabel: `Rute ke Desa ${myDesaName}`
+      };
+    }
+    const [kLat, kLng] = getKecamatanCenterCoords();
+    return {
+      lat: kLat,
+      lng: kLng,
+      zoom: 13,
+      badge: 'Pusat Pemerintahan',
+      title: 'Kantor Kecamatan Mataraman',
+      subtitle: 'Kabupaten Banjar, Kalimantan Selatan',
+      routeLabel: 'Rute ke Kantor Kecamatan'
+    };
+  }
+
+  function createRoleAnchorMarker(targetMap) {
+    const meta = getRoleAnchorMeta();
+    const anchorIcon = L.divIcon({
       className: 'navisos-pin-marker',
       iconSize: [34, 44],
       iconAnchor: [17, 43],
@@ -1191,21 +1233,21 @@
         </svg>
       `
     });
-    const officeUrl = buildGmapsRouteUrl(KANTOR_KEC_COORDS.lat, KANTOR_KEC_COORDS.lng);
-    const marker = L.marker([KANTOR_KEC_COORDS.lat, KANTOR_KEC_COORDS.lng], {
-      icon: officeIcon,
+    const anchorUrl = buildGmapsRouteUrl(meta.lat, meta.lng);
+    const marker = L.marker([meta.lat, meta.lng], {
+      icon: anchorIcon,
       zIndexOffset: 900
     }).addTo(targetMap);
 
     marker.bindPopup(`
       <div style="display:flex;flex-direction:column;gap:6px;min-width:230px;">
-        <span class="badge badge-danger" style="width:fit-content;">Pusat Pemerintahan</span>
-        <div style="font-weight:700;font-size:15px;">Kantor Kecamatan Mataraman</div>
-        <div style="font-size:12px;color:#475569;">Kabupaten Banjar, Kalimantan Selatan</div>
-        <div class="tabular-nums" style="font-size:11.5px;color:#64748B;">${KANTOR_KEC_COORDS.lat}, ${KANTOR_KEC_COORDS.lng}</div>
-        <a href="${officeUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="margin-top:4px;min-height:34px;color:#fff;">
+        <span class="badge badge-danger" style="width:fit-content;">${escapeHtml(meta.badge)}</span>
+        <div style="font-weight:700;font-size:15px;">${escapeHtml(meta.title)}</div>
+        <div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(meta.subtitle)}</div>
+        <div class="tabular-nums" style="font-size:11.5px;color:var(--text-muted);">${meta.lat}, ${meta.lng}</div>
+        <a href="${anchorUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="margin-top:4px;min-height:34px;color:#fff;">
           ${buildRouteIconSvg()}
-          <span>Rute ke Kantor Kecamatan</span>
+          <span>${escapeHtml(meta.routeLabel)}</span>
         </a>
       </div>
     `, { maxWidth: 280 });
@@ -1270,9 +1312,9 @@
         ${photoHtml}
         <div style="font-weight:700;font-size:15px;line-height:1.25;">${escapeHtml(row.nama)}</div>
         <div style="font-size:12px;font-weight:600;color:var(--primary);">${escapeHtml(row.desa)} &bull; RT ${escapeHtml(row.rt || '001')}</div>
-        <div style="font-size:12px;color:#475569;"><strong>Alamat:</strong> ${escapeHtml(row.alamat || '-')}</div>
-        <div style="font-size:12px;color:#475569;"><strong>Jenis PPKS:</strong> ${escapeHtml(row.jenisPpks)}</div>
-        <div style="font-size:12px;color:#475569;"><strong>Bantuan:</strong> ${escapeHtml(row.bantuanDiterima || 'Belum ada')}</div>
+        <div style="font-size:12px;color:var(--text-secondary);"><strong>Alamat:</strong> ${escapeHtml(row.alamat || '-')}</div>
+        <div style="font-size:12px;color:var(--text-secondary);"><strong>Jenis PPKS:</strong> ${escapeHtml(row.jenisPpks)}</div>
+        <div style="font-size:12px;color:var(--text-secondary);"><strong>Bantuan:</strong> ${escapeHtml(row.bantuanDiterima || 'Belum ada')}</div>
         <div style="display:flex;gap:6px;margin-top:4px;">
           <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="flex:1;min-height:34px;color:#fff;">
             ${buildRouteIconSvg()}
@@ -1319,13 +1361,12 @@
 
     if (!previewMap) {
       previewMap = L.map('dashboard-preview-map', {
-        zoomControl: true,
+        zoomControl: false,
         attributionControl: true,
         fadeAnimation: false,
         preferCanvas: true
       }).setView([lat, lng], zoom);
-      previewTileLayer = createFastTileLayer(AppState.previewLayer, AppState.previewHideSymbols).addTo(previewMap);
-      previewOfficeMarker = createOfficeMarker(previewMap);
+      previewTileLayer = createFastTileLayer(AppState.mapPrefs.preview.layer, AppState.mapPrefs.preview.hideSymbols).addTo(previewMap);
       previewCluster = L.markerClusterGroup({
         chunkedLoading: true,
         animate: false,
@@ -1336,6 +1377,11 @@
       });
       previewMap.addLayer(previewCluster);
     }
+
+    if (previewAnchorMarker) {
+      previewMap.removeLayer(previewAnchorMarker);
+    }
+    previewAnchorMarker = createRoleAnchorMarker(previewMap);
 
     previewCluster.clearLayers();
     const visibleList = AppState.ppks.filter((r) => {
@@ -1356,40 +1402,16 @@
     previewMap.setView([lat, lng], zoom, { animate: false });
   }
 
-  function applyPreviewTiles() {
-    if (!previewMap) return;
-    if (previewTileLayer) previewMap.removeLayer(previewTileLayer);
-    previewTileLayer = createFastTileLayer(AppState.previewLayer, AppState.previewHideSymbols).addTo(previewMap);
-  }
-
-  function switchPreviewLayer(layerKey) {
-    AppState.previewLayer = layerKey;
-    const btn = document.getElementById('dash-btn-map-layer');
-    if (btn) btn.classList.toggle('is-sat', layerKey === 'sat');
-    applyPreviewTiles();
-  }
-
-  function togglePreviewSymbols() {
-    AppState.previewHideSymbols = !AppState.previewHideSymbols;
-    const btn = document.getElementById('dash-btn-map-symbols');
-    if (btn) btn.classList.toggle('is-active', AppState.previewHideSymbols);
-    applyPreviewTiles();
-    showToast(
-      AppState.previewHideSymbols ? 'Keterangan simbol peta dikosongkan.' : 'Keterangan simbol peta ditampilkan.',
-      'info'
-    );
-  }
-
   function initOrRefreshMainMap() {
     if (!window.L) return;
     const [lat, lng, zoom] = getDefaultMapCenter();
     if (!mainMap) {
       mainMap = L.map('main-map', {
+        zoomControl: false,
         preferCanvas: true,
         fadeAnimation: false
       }).setView([lat, lng], zoom);
-      mainTileLayer = createFastTileLayer(AppState.mapLayer, AppState.mapHideSymbols).addTo(mainMap);
-      mainOfficeMarker = createOfficeMarker(mainMap);
+      mainTileLayer = createFastTileLayer(AppState.mapPrefs.main.layer, AppState.mapPrefs.main.hideSymbols).addTo(mainMap);
       mainCluster = L.markerClusterGroup({
         chunkedLoading: true,
         animate: false,
@@ -1400,9 +1422,15 @@
       });
       mainMap.addLayer(mainCluster);
     }
+
+    if (mainAnchorMarker) {
+      mainMap.removeLayer(mainAnchorMarker);
+    }
+    mainAnchorMarker = createRoleAnchorMarker(mainMap);
+
     mainMap.invalidateSize(false);
     const selectedDesa = document.getElementById('map-select-desa').value;
-    if (selectedDesa) {
+    if (selectedDesa && (!AppState.user || AppState.user.role !== 'ADMIN_DESA')) {
       flyMapToDesa(selectedDesa);
     } else {
       mainMap.setView([lat, lng], zoom, { animate: false });
@@ -1410,31 +1438,111 @@
     renderMainMapMarkers();
   }
 
-  function applyMainMapTiles() {
-    if (!mainMap) return;
-    if (mainTileLayer) mainMap.removeLayer(mainTileLayer);
-    mainTileLayer = createFastTileLayer(AppState.mapLayer, AppState.mapHideSymbols).addTo(mainMap);
+  function getMapInstanceByTarget(target) {
+    if (target === 'preview') return previewMap;
+    if (target === 'main') return mainMap;
+    if (target === 'picker') return pickerMap;
+    return null;
   }
 
-  function switchMapLayer(layerKey) {
-    AppState.mapLayer = layerKey;
-    const btn = document.getElementById('btn-toggle-map-layer');
-    if (btn) btn.classList.toggle('is-sat', layerKey === 'sat');
-    applyMainMapTiles();
+  function applyMapTiles(target) {
+    const mapObj = getMapInstanceByTarget(target);
+    if (!mapObj) return;
+    const pref = AppState.mapPrefs[target];
+    const newLayer = createFastTileLayer(pref.layer, pref.hideSymbols).addTo(mapObj);
+
+    if (target === 'preview') {
+      if (previewTileLayer) mapObj.removeLayer(previewTileLayer);
+      previewTileLayer = newLayer;
+    } else if (target === 'main') {
+      if (mainTileLayer) mapObj.removeLayer(mainTileLayer);
+      mainTileLayer = newLayer;
+    } else if (target === 'picker') {
+      if (pickerTileLayer) mapObj.removeLayer(pickerTileLayer);
+      pickerTileLayer = newLayer;
+    }
   }
 
-  function toggleMainMapSymbols() {
-    AppState.mapHideSymbols = !AppState.mapHideSymbols;
-    const btn = document.getElementById('btn-toggle-map-symbols');
-    const lbl = document.getElementById('lbl-map-symbols');
+  function setMainMapFullscreen(active) {
+    AppState.isMapFullscreen = active;
+    const container = document.getElementById('main-map-container');
+    const btn = document.getElementById('btn-map-fullscreen');
+    if (container) container.classList.toggle('is-fullscreen', active);
+    document.body.style.overflow = active ? 'hidden' : '';
+
     if (btn) {
-      btn.classList.toggle('btn-soft', AppState.mapHideSymbols);
-      btn.classList.toggle('btn-outline', !AppState.mapHideSymbols);
+      btn.classList.toggle('is-fullscreen-active', active);
+      btn.setAttribute('title', active ? 'Kembali Semula' : 'Perbesar Peta Layar Penuh');
+      btn.setAttribute('aria-label', active ? 'Kembali semula dari layar penuh' : 'Perbesar peta layar penuh');
+      const iconEl = btn.querySelector('i');
+      const lblEl = btn.querySelector('.fullscreen-back-lbl');
+      if (iconEl) iconEl.setAttribute('data-lucide', active ? 'minimize-2' : 'maximize-2');
+      if (lblEl) lblEl.classList.toggle('hidden', !active);
+      refreshIcons();
     }
-    if (lbl) {
-      lbl.textContent = AppState.mapHideSymbols ? 'Tampilkan Simbol Peta' : 'Kosongkan Simbol Peta';
+
+    if (mainMap) {
+      mainMap.invalidateSize(false);
+      setTimeout(() => mainMap.invalidateSize(false), 90);
     }
-    applyMainMapTiles();
+  }
+
+  function handleMapControl(target, ctrl) {
+    const mapObj = getMapInstanceByTarget(target);
+    const pref = AppState.mapPrefs[target];
+    if (!mapObj || !pref) return;
+
+    if (ctrl === 'layer') {
+      pref.layer = pref.layer === 'osm' ? 'sat' : 'osm';
+      const btn = document.querySelector(`[data-map-target="${target}"][data-map-ctrl="layer"]`);
+      if (btn) btn.classList.toggle('is-sat', pref.layer === 'sat');
+      applyMapTiles(target);
+    } else if (ctrl === 'symbols') {
+      pref.hideSymbols = !pref.hideSymbols;
+      const btn = document.querySelector(`[data-map-target="${target}"][data-map-ctrl="symbols"]`);
+      if (btn) {
+        btn.classList.toggle('is-active', pref.hideSymbols);
+        btn.setAttribute(
+          'title',
+          pref.hideSymbols
+            ? 'Hanya Jalan Saja (Klik untuk tampilkan semua atribut)'
+            : 'Menampilkan Semua Atribut (Klik untuk hanya jalan saja)'
+        );
+        const iconEl = btn.querySelector('i');
+        if (iconEl) iconEl.setAttribute('data-lucide', pref.hideSymbols ? 'eye-off' : 'eye');
+        refreshIcons();
+      }
+      applyMapTiles(target);
+    } else if (ctrl === 'focus') {
+      if (target === 'picker') {
+        const lat = parseCoord(document.getElementById('inp-lat').value);
+        const lng = parseCoord(document.getElementById('inp-lng').value);
+        if (lat != null && lng != null) {
+          mapObj.setView([lat, lng], 16, { animate: true });
+        } else {
+          const [dLat, dLng, dZoom] = getDefaultMapCenter();
+          mapObj.setView([dLat, dLng], dZoom, { animate: true });
+        }
+      } else {
+        const selId = target === 'preview' ? 'dash-map-select-desa' : 'map-select-desa';
+        const selDesa = document.getElementById(selId)?.value;
+        if (selDesa && (!AppState.user || AppState.user.role !== 'ADMIN_DESA')) {
+          const [dLat, dLng] = resolveDesaCoords(selDesa);
+          mapObj.setView([dLat, dLng], 14, { animate: true });
+        } else {
+          const [aLat, aLng, aZoom] = getDefaultMapCenter();
+          mapObj.setView([aLat, aLng], aZoom, { animate: true });
+          const anchor = target === 'preview' ? previewAnchorMarker : mainAnchorMarker;
+          if (anchor) anchor.openPopup();
+        }
+      }
+    } else if (ctrl === 'zoom-in') {
+      mapObj.zoomIn();
+    } else if (ctrl === 'zoom-out') {
+      mapObj.zoomOut();
+    } else if (ctrl === 'fullscreen' && target === 'main') {
+      setMainMapFullscreen(!AppState.isMapFullscreen);
+    }
   }
 
   function flyMapToKecamatan() {
@@ -1487,8 +1595,8 @@
     const lng = parseCoord(lngInput.value) || defLng;
 
     if (!pickerMap) {
-      pickerMap = L.map('picker-map', { fadeAnimation: false }).setView([lat, lng], 15);
-      createFastTileLayer('osm').addTo(pickerMap);
+      pickerMap = L.map('picker-map', { zoomControl: false, fadeAnimation: false }).setView([lat, lng], 15);
+      pickerTileLayer = createFastTileLayer(AppState.mapPrefs.picker.layer, AppState.mapPrefs.picker.hideSymbols).addTo(pickerMap);
       pickerMarker = L.marker([lat, lng], { draggable: true }).addTo(pickerMap);
       pickerMarker.on('dragend', () => {
         const pos = pickerMarker.getLatLng();
