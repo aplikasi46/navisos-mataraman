@@ -799,7 +799,6 @@ html[data-theme="dark"] .topbar {
   display: none;
   flex-direction: column;
   gap: 20px;
-  animation: fadeSlideUp 0.2s ease;
 }
 
 .spa-section.active {
@@ -1644,6 +1643,200 @@ html[data-theme="dark"] .leaflet-control-attribution {
   background: var(--primary);
   color: #FFFFFF;
   border-color: var(--primary);
+}
+
+/* ============================================================================
+   Data Warga PPKS (Referensi Gambar Data PPKS) & Rute Maps Attractive Buttons
+   ============================================================================ */
+.data-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-export-excel {
+  background: var(--bg-surface);
+  color: #15803D;
+  border-color: #86EFAC;
+}
+.btn-export-excel:hover:not(:disabled) {
+  background: #DCFCE7;
+  border-color: #22C55E;
+}
+html[data-theme="dark"] .btn-export-excel {
+  color: #4ADE80;
+  border-color: rgba(74, 222, 128, 0.35);
+}
+html[data-theme="dark"] .btn-export-excel:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.16);
+}
+
+.btn-export-pdf {
+  background: var(--bg-surface);
+  color: #DC2626;
+  border-color: #FCA5A5;
+}
+.btn-export-pdf:hover:not(:disabled) {
+  background: #FEE2E2;
+  border-color: #EF4444;
+}
+html[data-theme="dark"] .btn-export-pdf {
+  color: #F87171;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+html[data-theme="dark"] .btn-export-pdf:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.16);
+}
+
+.data-filter-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr 1.1fr 1fr;
+  gap: 12px;
+  align-items: end;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.filter-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.data-table-topbar {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.data-table-count {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.lokasi-foto-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.btn-rute-maps {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  min-height: 30px;
+  border-radius: 9px;
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(20, 184, 166, 0.08));
+  color: #0F766E;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+  white-space: nowrap;
+}
+.btn-rute-maps:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, #10B981, #0D9488);
+  color: #FFFFFF;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.28);
+}
+html[data-theme="dark"] .btn-rute-maps {
+  color: #5EEAD4;
+  border-color: rgba(45, 212, 191, 0.4);
+}
+html[data-theme="dark"] .btn-rute-maps:hover {
+  color: #FFFFFF;
+}
+
+.btn-lihat-foto {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  min-height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+}
+.btn-lihat-foto:hover {
+  background: var(--bg-tint);
+  border-color: var(--primary);
+}
+
+.table-action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.table-action-pill {
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.table-action-pill:hover {
+  background: var(--bg-surface-soft);
+}
+.table-action-pill.edit {
+  color: var(--info-text);
+  border-color: rgba(59, 130, 246, 0.35);
+}
+.table-action-pill.edit:hover {
+  background: var(--info-bg);
+}
+.table-action-pill.delete {
+  color: var(--danger-text);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+.table-action-pill.delete:hover {
+  background: var(--danger-bg);
+}
+
+.navisos-pin-marker {
+  transition: transform 0.16s ease;
+  filter: drop-shadow(0 4px 8px rgba(15, 14, 26, 0.28));
+}
+.navisos-pin-marker:hover {
+  transform: scale(1.14) translateY(-2px);
+}
+
+@media (max-width: 1100px) {
+  .data-filter-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .data-filter-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Export Dropdown */

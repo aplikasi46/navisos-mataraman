@@ -415,10 +415,10 @@
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
               <div class="segmented-control" role="group" aria-label="Pilih Layer Peta">
                 <button type="button" id="btn-layer-osm" class="seg-btn active">
-                  <i data-lucide="map" style="width:15px;height:15px;"></i><span>Peta Jalan (OSM)</span>
+                  <i data-lucide="map" style="width:15px;height:15px;"></i><span>Peta Jalan</span>
                 </button>
                 <button type="button" id="btn-layer-sat" class="seg-btn">
-                  <i data-lucide="satellite" style="width:15px;height:15px;"></i><span>Satelit (Esri)</span>
+                  <i data-lucide="satellite" style="width:15px;height:15px;"></i><span>Satelit</span>
                 </button>
               </div>
 
@@ -432,9 +432,12 @@
 
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
               <select id="map-filter-kelompok" class="form-control" style="min-height:38px;width:auto;min-width:170px;" aria-label="Filter Kelompok PPKS di Peta">
-                <option value="">Semua Kelompok PPKS</option>
+                <option value="">Semua Kelompok (4)</option>
               </select>
-              <select id="map-filter-bantuan" class="form-control" style="min-height:38px;width:auto;min-width:160px;" aria-label="Filter Program Bantuan di Peta">
+              <select id="map-filter-jenis" class="form-control" style="min-height:38px;width:auto;min-width:175px;" aria-label="Filter Jenis PPKS di Peta">
+                <option value="">Semua 26 Jenis PPKS</option>
+              </select>
+              <select id="map-filter-bantuan" class="form-control" style="min-height:38px;width:auto;min-width:155px;" aria-label="Filter Program Bantuan di Peta">
                 <option value="">Semua Bantuan</option>
               </select>
               <button type="button" id="btn-map-reset" class="btn btn-outline btn-sm">
@@ -445,16 +448,6 @@
 
           <div class="full-map-container">
             <div id="main-map"></div>
-            <div class="map-floating-status">
-              <span class="pill-dot" style="color:var(--secondary);"></span>
-              <span id="main-map-status">Menampilkan 0 Titik PPKS</span>
-            </div>
-            <div class="map-floating-legend">
-              <div style="font-weight:700;font-size:11.5px;color:var(--text-muted);text-transform:uppercase;">Legenda Klaster</div>
-              <div style="display:flex;align-items:center;gap:8px;"><span class="legend-dot" style="background:#6D28D9;"></span><span>Anak &amp; Rentan</span></div>
-              <div style="display:flex;align-items:center;gap:8px;"><span class="legend-dot" style="background:#14B8A6;"></span><span>Lansia &amp; Disabilitas</span></div>
-              <div style="display:flex;align-items:center;gap:8px;"><span class="legend-dot" style="background:#F59E0B;"></span><span>Ketunaan Sosial</span></div>
-            </div>
           </div>
         </section>
 
@@ -464,67 +457,24 @@
         <section id="section-data" class="spa-section">
           <div class="page-header">
             <div>
-              <div class="page-eyebrow">Database Terpadu • <span id="data-eyebrow-scope">Kecamatan Mataraman</span></div>
-              <h1 class="page-title">Data Master PPKS</h1>
+              <span id="data-eyebrow-scope" class="sr-only">Kecamatan Mataraman</span>
+              <span id="data-stat-scope" class="sr-only">15 Desa</span>
+              <h1 class="page-title">Data Warga PPKS</h1>
+              <p class="page-subtitle">NIK disembunyikan dari tampilan &amp; hasil unduhan demi perlindungan privasi kependudukan</p>
             </div>
-            <div class="header-metrics">
-              <div class="mini-stat-card">
-                <div class="mini-stat-icon"><i data-lucide="shield-check" style="width:18px;height:18px;"></i></div>
-                <div>
-                  <div style="font-size:11px;color:var(--text-muted);">Total Terverifikasi</div>
-                  <div class="font-display tabular-nums" style="font-weight:700;" id="data-stat-total">0 Jiwa</div>
-                </div>
-              </div>
-              <div class="mini-stat-card">
-                <div class="mini-stat-icon mint"><i data-lucide="map-pin" style="width:18px;height:18px;"></i></div>
-                <div>
-                  <div style="font-size:11px;color:var(--text-muted);">Cakupan Wilayah</div>
-                  <div class="font-display" style="font-weight:700;" id="data-stat-scope">15 Desa</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="toolbar-card">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;flex:1;">
-              <div class="search-box" style="max-width:260px;">
-                <i data-lucide="search"></i>
-                <input id="data-search" type="search" class="search-input" placeholder="Cari nama, alamat, atau ID..." aria-label="Cari data tabel PPKS" />
-              </div>
-              <select id="data-filter-desa" class="form-control" style="width:auto;min-width:155px;" aria-label="Filter Desa">
-                <option value="">Semua Desa</option>
-              </select>
-              <select id="data-filter-kelompok" class="form-control" style="width:auto;min-width:185px;" aria-label="Filter Kelompok PPKS">
-                <option value="">Semua Kelompok PPKS</option>
-              </select>
-              <select id="data-filter-bantuan" class="form-control" style="width:auto;min-width:155px;" aria-label="Filter Program Bantuan">
-                <option value="">Semua Bantuan</option>
-              </select>
-            </div>
-
-            <div style="display:flex;align-items:center;gap:10px;">
-              <div class="dropdown-wrap">
-                <button type="button" id="btn-export-toggle" class="btn btn-soft" aria-expanded="false">
-                  <i data-lucide="download" style="width:16px;height:16px;"></i>
-                  <span>Ekspor Data</span>
-                  <i data-lucide="chevron-down" style="width:15px;height:15px;"></i>
-                </button>
-                <div id="export-dropdown" class="dropdown-menu" role="menu">
-                  <button type="button" class="dropdown-item" data-export="xlsx">
-                    <i data-lucide="file-spreadsheet" style="width:16px;height:16px;color:var(--secondary-text);"></i>
-                    <span>Excel (.xlsx)</span>
-                  </button>
-                  <button type="button" class="dropdown-item" data-export="csv">
-                    <i data-lucide="file-text" style="width:16px;height:16px;color:var(--primary);"></i>
-                    <span>CSV (.csv)</span>
-                  </button>
-                  <button type="button" class="dropdown-item" data-export="pdf">
-                    <i data-lucide="file-check" style="width:16px;height:16px;color:var(--danger);"></i>
-                    <span>Pratinjau &amp; Unduh PDF</span>
-                  </button>
-                </div>
-              </div>
-
+            <div class="data-export-actions">
+              <button type="button" class="btn btn-export-excel" data-export="xlsx">
+                <i data-lucide="file-spreadsheet" style="width:16px;height:16px;"></i>
+                <span>Excel (.xlsx)</span>
+              </button>
+              <button type="button" class="btn btn-outline" data-export="csv">
+                <i data-lucide="file-text" style="width:16px;height:16px;"></i>
+                <span>CSV</span>
+              </button>
+              <button type="button" class="btn btn-export-pdf" data-export="pdf">
+                <i data-lucide="file-down" style="width:16px;height:16px;"></i>
+                <span>Unduh PDF</span>
+              </button>
               <button type="button" id="btn-add-ppks" class="btn btn-primary">
                 <i data-lucide="plus" style="width:16px;height:16px;"></i>
                 <span>Tambah Data</span>
@@ -532,18 +482,61 @@
             </div>
           </div>
 
-          <div class="card">
+          <div class="card" style="padding:16px 18px;">
+            <div class="data-filter-grid">
+              <div class="filter-field">
+                <label class="filter-field-label" for="data-search">Cari Cepat</label>
+                <input id="data-search" type="search" class="form-control" placeholder="Nama, alamat, RT, jenis..." aria-label="Cari data tabel PPKS" />
+              </div>
+              <div class="filter-field">
+                <label class="filter-field-label" for="data-filter-desa">Desa</label>
+                <select id="data-filter-desa" class="form-control" aria-label="Filter Desa">
+                  <option value="">Semua Desa</option>
+                </select>
+              </div>
+              <div class="filter-field">
+                <label class="filter-field-label" for="data-filter-kelompok">Kelompok</label>
+                <select id="data-filter-kelompok" class="form-control" aria-label="Filter Kelompok PPKS">
+                  <option value="">Semua Kelompok (4)</option>
+                </select>
+              </div>
+              <div class="filter-field">
+                <label class="filter-field-label" for="data-filter-jenis">Jenis PPKS</label>
+                <select id="data-filter-jenis" class="form-control" aria-label="Filter Jenis PPKS">
+                  <option value="">Semua 26 Jenis</option>
+                </select>
+              </div>
+              <div class="filter-field">
+                <label class="filter-field-label" for="data-filter-bantuan">Bantuan</label>
+                <select id="data-filter-bantuan" class="form-control" aria-label="Filter Program Bantuan">
+                  <option value="">Semua Bantuan</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="padding:0;overflow:hidden;">
+            <div class="data-table-topbar">
+              <div class="data-table-count">
+                Menampilkan <strong id="data-stat-total">0</strong> data PPKS <span style="color:var(--text-muted);">(Kolom NIK tidak ditampilkan)</span>
+              </div>
+              <span class="badge badge-neutral" style="gap:6px;">
+                <i data-lucide="lock" style="width:12px;height:12px;"></i>
+                <span>Privasi NIK Aktif</span>
+              </span>
+            </div>
+
             <div class="table-wrap">
               <table class="navisos-table" aria-label="Tabel Data Master PPKS">
                 <thead>
                   <tr>
-                    <th>ID</th>
-                    <th>Warga &amp; Alamat</th>
-                    <th>Desa / RT</th>
-                    <th>Klasifikasi PPKS</th>
-                    <th>Bantuan</th>
-                    <th>Dokumentasi</th>
-                    <th style="text-align:right;">Aksi</th>
+                    <th>ID / NO</th>
+                    <th>NAMA WARGA</th>
+                    <th>DESA &amp; ALAMAT</th>
+                    <th>KELOMPOK &amp; JENIS PPKS</th>
+                    <th>PROGRAM BANTUAN</th>
+                    <th>LOKASI &amp; FOTO</th>
+                    <th style="text-align:right;">AKSI</th>
                   </tr>
                 </thead>
                 <tbody id="ppks-table-body"></tbody>
@@ -559,7 +552,7 @@
               </button>
             </div>
 
-            <div class="pagination-bar" id="ppks-pagination">
+            <div class="pagination-bar" id="ppks-pagination" style="padding:14px 20px;border-top:1px solid var(--border-subtle);">
               <span id="ppks-page-info" style="font-size:12.5px;color:var(--text-muted);">Menampilkan 0 data</span>
               <div class="page-pills" id="ppks-page-pills"></div>
             </div>

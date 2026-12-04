@@ -296,11 +296,16 @@
     });
 
     // Data PPKS filters & add
-    ['data-search', 'data-filter-desa', 'data-filter-kelompok', 'data-filter-bantuan'].forEach((id) => {
+    ['data-search', 'data-filter-desa', 'data-filter-jenis', 'data-filter-bantuan'].forEach((id) => {
       document.getElementById(id).addEventListener('input', () => {
         AppState.dataPage = 1;
         renderDataTable();
       });
+    });
+    document.getElementById('data-filter-kelompok').addEventListener('change', () => {
+      populateFilterJenisDropdown('data-filter-kelompok', 'data-filter-jenis', 'Semua 26 Jenis');
+      AppState.dataPage = 1;
+      renderDataTable();
     });
     document.getElementById('btn-add-ppks').addEventListener('click', () => {
       resetPPKSForm();
@@ -311,18 +316,7 @@
       navigateTo('input');
     });
 
-    // Export dropdown
-    const exportBtn = document.getElementById('btn-export-toggle');
-    const exportMenu = document.getElementById('export-dropdown');
-    exportBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const open = exportMenu.classList.toggle('open');
-      exportBtn.setAttribute('aria-expanded', String(open));
-    });
-    document.addEventListener('click', () => {
-      exportMenu.classList.remove('open');
-      exportBtn.setAttribute('aria-expanded', 'false');
-    });
+    // Direct Export buttons (Excel, CSV, PDF)
     document.querySelectorAll('[data-export]').forEach((btn) => {
       btn.addEventListener('click', () => handleExport(btn.getAttribute('data-export')));
     });
@@ -341,7 +335,11 @@
       else flyMapToKecamatan();
       renderMainMapMarkers();
     });
-    document.getElementById('map-filter-kelompok').addEventListener('change', renderMainMapMarkers);
+    document.getElementById('map-filter-kelompok').addEventListener('change', () => {
+      populateFilterJenisDropdown('map-filter-kelompok', 'map-filter-jenis', 'Semua 26 Jenis PPKS');
+      renderMainMapMarkers();
+    });
+    document.getElementById('map-filter-jenis').addEventListener('change', renderMainMapMarkers);
     document.getElementById('map-filter-bantuan').addEventListener('change', renderMainMapMarkers);
     document.getElementById('btn-map-reset').addEventListener('click', () => {
       if (AppState.user && AppState.user.role === 'ADMIN_KECAMATAN') {
@@ -351,6 +349,8 @@
         flyMapToDesa(AppState.user.desaBinaan);
       }
       document.getElementById('map-filter-kelompok').value = '';
+      populateFilterJenisDropdown('map-filter-kelompok', 'map-filter-jenis', 'Semua 26 Jenis PPKS');
+      document.getElementById('map-filter-jenis').value = '';
       document.getElementById('map-filter-bantuan').value = '';
       renderMainMapMarkers();
     });
@@ -443,6 +443,22 @@
       const cb = AppState.confirmCallback;
       closeModal('modal-confirm');
       if (typeof cb === 'function') cb();
+    });
+
+    // Delegated clicks inside Leaflet popups (Detail Warga & Foto Kondisi)
+    document.addEventListener('click', (e) => {
+      const detailBtn = e.target.closest('[data-popup-detail]');
+      if (detailBtn) {
+        openDetailModal(detailBtn.getAttribute('data-popup-detail'));
+        return;
+      }
+      const photoBtn = e.target.closest('[data-popup-photo]');
+      if (photoBtn) {
+        openPhotoPreviewModal(
+          photoBtn.getAttribute('data-popup-photo'),
+          photoBtn.getAttribute('data-popup-name') || 'Warga PPKS'
+        );
+      }
     });
   }
 
@@ -613,11 +629,13 @@
     });
 
     if (section === 'dashboard') {
-      setTimeout(() => { if (previewMap) previewMap.invalidateSize(); }, 120);
+      requestAnimationFrame(() => { if (previewMap) previewMap.invalidateSize(false); });
     } else if (section === 'peta') {
-      setTimeout(() => { initOrRefreshMainMap(); }, 120);
+      requestAnimationFrame(() => initOrRefreshMainMap());
+      setTimeout(() => { if (mainMap) mainMap.invalidateSize(false); }, 180);
     } else if (section === 'input') {
-      setTimeout(() => { initOrRefreshPickerMap(); }, 120);
+      requestAnimationFrame(() => initOrRefreshPickerMap());
+      setTimeout(() => { if (pickerMap) pickerMap.invalidateSize(false); }, 180);
     } else if (section === 'data') {
       renderDataTable();
     } else if (section === 'master') {
@@ -703,11 +721,14 @@
       const sel = document.getElementById(id);
       if (!sel) return;
       const prev = sel.value;
-      const defaultOpt = id === 'inp-kelompok' ? 'Pilih Kelompok...' : 'Semua Kelompok PPKS';
+      const defaultOpt = id === 'inp-kelompok' ? 'Pilih Kelompok...' : 'Semua Kelompok (4)';
       sel.innerHTML = `<option value="">${defaultOpt}</option>` +
         KELOMPOK_ORDER.map((k) => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('');
       if (prev) sel.value = prev;
     });
+
+    populateFilterJenisDropdown('data-filter-kelompok', 'data-filter-jenis', 'Semua 26 Jenis');
+    populateFilterJenisDropdown('map-filter-kelompok', 'map-filter-jenis', 'Semua 26 Jenis PPKS');
 
     // Program Bantuan selectors & checkboxes
     const bantuanItems = getActiveRefs('BANTUAN').map((r) => r.Nama_Item);
@@ -739,6 +760,21 @@
     });
 
     populateJenisDropdown();
+  }
+
+  function populateFilterJenisDropdown(kelompokSelectId, jenisSelectId, defaultLabel) {
+    const kelompok = document.getElementById(kelompokSelectId).value;
+    const jenisSel = document.getElementById(jenisSelectId);
+    if (!jenisSel) return;
+    const prev = jenisSel.value;
+
+    const items = getActiveRefs('PPKS')
+      .filter((r) => !kelompok || r.Kelompok === kelompok)
+      .map((r) => r.Nama_Item);
+
+    jenisSel.innerHTML = `<option value="">${escapeHtml(defaultLabel)}</option>` +
+      items.map((item) => `<option value="${escapeHtml(item)}">${escapeHtml(item)}</option>`).join('');
+    if (items.includes(prev)) jenisSel.value = prev;
   }
 
   function populateJenisDropdown() {
@@ -1018,17 +1054,55 @@
     ];
   }
 
+  function createFastTileLayer(mode = 'osm') {
+    const lyrs = mode === 'sat' ? 'y' : 'm';
+    return L.tileLayer(`https://mt{s}.google.com/vt/lyrs=${lyrs}&x={x}&y={y}&z={z}`, {
+      subdomains: ['0', '1', '2', '3'],
+      maxZoom: 20,
+      keepBuffer: 4,
+      updateWhenIdle: false,
+      attribution: '&copy; Google Maps'
+    });
+  }
+
   function createPinIcon(kelompok) {
     let color = '#6D28D9';
-    if (kelompok === 'Kelompok Lanjut Usia & Disabilitas') color = '#14B8A6';
-    else if (kelompok === 'Kelompok Ketunaan Sosial & Penyimpangan Perilaku') color = '#F59E0B';
+    let innerSvg = '<circle cx="12" cy="10" r="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M8 15c1.2-1.6 6.8-1.6 8 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>';
+
+    if (kelompok === 'Kelompok Anak') {
+      color = '#0EA5E9';
+      innerSvg = '<circle cx="12" cy="11" r="4" fill="none" stroke="#fff" stroke-width="2"/><path d="M10.5 10.5h.01M13.5 10.5h.01M10.5 12.6c.8.8 2.2.8 3 0" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>';
+    } else if (kelompok === 'Kelompok Lanjut Usia & Disabilitas') {
+      color = '#6D28D9';
+      innerSvg = '<path d="M12 15.5s-4.5-2.7-4.5-5.6a2.5 2.5 0 0 1 4.5-1.5 2.5 2.5 0 0 1 4.5 1.5c0 2.9-4.5 5.6-4.5 5.6z" fill="#fff"/>';
+    } else if (kelompok === 'Kelompok Ketunaan Sosial & Penyimpangan Perilaku') {
+      color = '#D97706';
+      innerSvg = '<path d="M12 7l4.5 2v3.2c0 2.8-1.9 5.2-4.5 6-2.6-.8-4.5-3.2-4.5-6V9L12 7z" fill="none" stroke="#fff" stroke-width="1.9"/><path d="M12 10.2v2.4M12 14.6h.01" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>';
+    } else if (kelompok === 'Kelompok Kerentanan Sosial, Keluarga & Bencana') {
+      color = '#0D9488';
+      innerSvg = '<path d="M7.5 12L12 8l4.5 4M9 11v4.5h6V11" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>';
+    }
 
     return L.divIcon({
-      className: '',
-      iconSize: [26, 26],
-      iconAnchor: [13, 13],
-      html: `<div style="width:24px;height:24px;border-radius:50%;background:${color};border:3px solid #FFFFFF;box-shadow:0 3px 10px rgba(0,0,0,0.28);"></div>`
+      className: 'navisos-pin-marker',
+      iconSize: [34, 42],
+      iconAnchor: [17, 41],
+      popupAnchor: [0, -36],
+      html: `
+        <svg width="34" height="42" viewBox="0 0 24 30" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 1C6.48 1 2 5.48 2 11c0 6.8 8.3 15.9 9.5 17.2a.7.7 0 0 0 1 0C13.7 26.9 22 17.8 22 11c0-5.52-4.48-10-10-10z" fill="${color}" stroke="#FFFFFF" stroke-width="1.8"/>
+          ${innerSvg}
+        </svg>
+      `
     });
+  }
+
+  function buildRouteIconSvg() {
+    return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>`;
+  }
+
+  function buildGmapsRouteUrl(lat, lng) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
   }
 
   function createClusterIcon(cluster) {
@@ -1044,20 +1118,36 @@
     const aidHtml = aids.length
       ? aids.slice(0, 3).map((a) => `<span class="badge badge-mint" style="font-size:10.5px;">${escapeHtml(a)}</span>`).join(' ')
       : '<span class="badge badge-neutral" style="font-size:10.5px;">Belum ada bantuan</span>';
-    const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${row.latitude},${row.longitude}`;
+    const gmapsUrl = buildGmapsRouteUrl(row.latitude, row.longitude);
+
+    const photoHtml = row.fotoUrl
+      ? `<button type="button" data-popup-photo="${escapeHtml(row.fotoUrl)}" data-popup-name="${escapeHtml(row.nama)}" style="padding:0;border:none;background:none;cursor:pointer;width:100%;border-radius:10px;overflow:hidden;border:1px solid var(--border-subtle);">
+           <img src="${escapeHtml(row.fotoUrl)}" alt="Kondisi ${escapeHtml(row.nama)}" style="width:100%;height:120px;object-fit:cover;display:block;" />
+         </button>`
+      : `<div style="padding:10px;border-radius:10px;background:var(--bg-surface-soft);color:var(--text-muted);font-size:11.5px;text-align:center;">Foto kondisi belum tersedia</div>`;
 
     return `
-      <div style="display:flex;flex-direction:column;gap:8px;">
+      <div style="display:flex;flex-direction:column;gap:8px;min-width:250px;">
+        ${photoHtml}
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <span class="badge badge-violet">${escapeHtml(row.idPpks)}</span>
           <span style="font-size:11.5px;color:#64748B;">Desa ${escapeHtml(row.desa)} • RT ${escapeHtml(row.rt || '001')}</span>
         </div>
-        <div style="font-weight:700;font-size:15px;">${escapeHtml(row.nama)}</div>
-        <div style="font-size:12px;color:#64748B;">${escapeHtml(row.jenisPpks)}</div>
+        <div style="font-weight:700;font-size:15px;line-height:1.25;">${escapeHtml(row.nama)}</div>
+        <div style="font-size:12px;color:#64748B;">${escapeHtml(row.alamat || '-')}</div>
+        <div>
+          <span class="badge badge-violet" style="font-size:10.5px;">${escapeHtml(row.jenisPpks)}</span>
+        </div>
         <div style="display:flex;flex-wrap:wrap;gap:4px;">${aidHtml}</div>
-        <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="width:100%;margin-top:4px;color:#fff;">
-          Navigasi ke Lokasi (Google Maps)
-        </a>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px;">
+          <button type="button" class="btn btn-outline btn-sm" data-popup-detail="${escapeHtml(row.idPpks)}" style="min-height:34px;">
+            Detail Warga
+          </button>
+          <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="min-height:34px;color:#fff;">
+            ${buildRouteIconSvg()}
+            <span>Rute Maps</span>
+          </a>
+        </div>
       </div>
     `;
   }
@@ -1067,15 +1157,15 @@
     const [lat, lng, zoom] = getDefaultMapCenter();
     if (!previewMap) {
       previewMap = L.map('dashboard-preview-map', { zoomControl: false, attributionControl: false }).setView([lat, lng], zoom);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(previewMap);
-      previewCluster = L.markerClusterGroup({ iconCreateFunction: createClusterIcon });
+      createFastTileLayer('osm').addTo(previewMap);
+      previewCluster = L.markerClusterGroup({ chunkedLoading: true, iconCreateFunction: createClusterIcon });
       previewMap.addLayer(previewCluster);
     }
     previewCluster.clearLayers();
     AppState.ppks.forEach((r) => {
       if (r.latitude != null && r.longitude != null) {
         const m = L.marker([r.latitude, r.longitude], { icon: createPinIcon(r.kelompokPpks) });
-        m.bindPopup(buildPopupHtml(r));
+        m.bindPopup(buildPopupHtml(r), { maxWidth: 300 });
         previewCluster.addLayer(m);
       }
     });
@@ -1086,19 +1176,20 @@
     if (!window.L) return;
     const [lat, lng, zoom] = getDefaultMapCenter();
     if (!mainMap) {
-      mainMap = L.map('main-map').setView([lat, lng], zoom);
-      mainTileLayers.osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19, attribution: '&copy; OpenStreetMap'
-      });
-      mainTileLayers.sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 19, attribution: '&copy; Esri'
-      });
+      mainMap = L.map('main-map', { preferCanvas: true }).setView([lat, lng], zoom);
+      mainTileLayers.osm = createFastTileLayer('osm');
+      mainTileLayers.sat = createFastTileLayer('sat');
       mainTileLayers.osm.addTo(mainMap);
-      mainCluster = L.markerClusterGroup({ iconCreateFunction: createClusterIcon });
+      mainCluster = L.markerClusterGroup({ chunkedLoading: true, iconCreateFunction: createClusterIcon });
       mainMap.addLayer(mainCluster);
     }
-    mainMap.invalidateSize();
-    mainMap.setView([lat, lng], zoom);
+    mainMap.invalidateSize(false);
+    const selectedDesa = document.getElementById('map-select-desa').value;
+    if (selectedDesa) {
+      flyMapToDesa(selectedDesa);
+    } else {
+      mainMap.setView([lat, lng], zoom, { animate: false });
+    }
     renderMainMapMarkers();
   }
 
@@ -1114,28 +1205,51 @@
   function flyMapToKecamatan() {
     if (!mainMap) return;
     document.getElementById('btn-map-all').classList.add('active');
-    mainMap.flyTo([Number(AppState.config.KECAMATAN_LAT) || -3.3219, Number(AppState.config.KECAMATAN_LNG) || 114.98765], 12);
+    mainMap.invalidateSize(false);
+    mainMap.setView(
+      [Number(AppState.config.KECAMATAN_LAT) || -3.3219, Number(AppState.config.KECAMATAN_LNG) || 114.98765],
+      12,
+      { animate: true, duration: 0.35 }
+    );
   }
 
   function flyMapToDesa(desaName) {
     if (!mainMap) return;
     document.getElementById('btn-map-all').classList.remove('active');
-    const obj = AppState.desa.find((d) => d.Nama_Desa === desaName);
-    if (obj) {
-      mainMap.flyTo([Number(obj.Lat_Pusat), Number(obj.Lng_Pusat)], 14);
+    const targetName = String(desaName || '').trim().toLowerCase();
+    const obj = AppState.desa.find((d) => String(d.Nama_Desa || '').trim().toLowerCase() === targetName);
+    let lat = obj ? Number(obj.Lat_Pusat) : NaN;
+    let lng = obj ? Number(obj.Lng_Pusat) : NaN;
+
+    if (Number.isNaN(lat) || Number.isNaN(lng) || !lat || !lng) {
+      const sample = AppState.ppks.find(
+        (r) => String(r.desa || '').trim().toLowerCase() === targetName && r.latitude != null && r.longitude != null
+      );
+      if (sample) {
+        lat = Number(sample.latitude);
+        lng = Number(sample.longitude);
+      } else {
+        lat = Number(AppState.config.KECAMATAN_LAT) || -3.3219;
+        lng = Number(AppState.config.KECAMATAN_LNG) || 114.98765;
+      }
     }
+
+    mainMap.invalidateSize(false);
+    mainMap.setView([lat, lng], 14, { animate: true, duration: 0.35 });
   }
 
   function renderMainMapMarkers() {
     if (!mainCluster) return;
     const fDesa = document.getElementById('map-select-desa').value;
     const fKelompok = document.getElementById('map-filter-kelompok').value;
+    const fJenis = document.getElementById('map-filter-jenis').value;
     const fBantuan = document.getElementById('map-filter-bantuan').value;
 
     const filtered = AppState.ppks.filter((r) => {
       if (r.latitude == null || r.longitude == null) return false;
       if (fDesa && r.desa !== fDesa) return false;
       if (fKelompok && r.kelompokPpks !== fKelompok) return false;
+      if (fJenis && r.jenisPpks !== fJenis) return false;
       if (fBantuan && !(r.bantuanDiterima || '').split(',').map((s) => s.trim()).includes(fBantuan)) return false;
       return true;
     });
@@ -1143,14 +1257,9 @@
     mainCluster.clearLayers();
     filtered.forEach((r) => {
       const m = L.marker([r.latitude, r.longitude], { icon: createPinIcon(r.kelompokPpks) });
-      m.bindPopup(buildPopupHtml(r));
+      m.bindPopup(buildPopupHtml(r), { maxWidth: 300 });
       mainCluster.addLayer(m);
     });
-
-    const scopeLabel = AppState.user && AppState.user.role === 'ADMIN_DESA'
-      ? `Desa ${AppState.user.desaBinaan}`
-      : (fDesa ? `Desa ${fDesa}` : 'Kecamatan Mataraman');
-    document.getElementById('main-map-status').textContent = `Menampilkan ${filtered.length} Titik PPKS • ${scopeLabel}`;
   }
 
   function initOrRefreshPickerMap() {
@@ -1163,7 +1272,7 @@
 
     if (!pickerMap) {
       pickerMap = L.map('picker-map').setView([lat, lng], 14);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(pickerMap);
+      createFastTileLayer('osm').addTo(pickerMap);
       pickerMarker = L.marker([lat, lng], { draggable: true }).addTo(pickerMap);
       pickerMarker.on('dragend', () => {
         const pos = pickerMarker.getLatLng();
@@ -1176,7 +1285,7 @@
         lngInput.value = e.latlng.lng.toFixed(6);
       });
     }
-    pickerMap.invalidateSize();
+    pickerMap.invalidateSize(false);
     pickerMarker.setLatLng([lat, lng]);
     pickerMap.setView([lat, lng], 14);
   }
@@ -1217,14 +1326,16 @@
     const q = (document.getElementById('data-search').value || '').trim().toLowerCase();
     const fDesa = document.getElementById('data-filter-desa').value;
     const fKelompok = document.getElementById('data-filter-kelompok').value;
+    const fJenis = document.getElementById('data-filter-jenis').value;
     const fBantuan = document.getElementById('data-filter-bantuan').value;
 
     return AppState.ppks.filter((r) => {
       if (fDesa && r.desa !== fDesa) return false;
       if (fKelompok && r.kelompokPpks !== fKelompok) return false;
+      if (fJenis && r.jenisPpks !== fJenis) return false;
       if (fBantuan && !(r.bantuanDiterima || '').split(',').map((s) => s.trim()).includes(fBantuan)) return false;
       if (q) {
-        const hay = `${r.idPpks} ${r.nama} ${r.alamat} ${r.desa} ${r.jenisPpks}`.toLowerCase();
+        const hay = `${r.idPpks} ${r.nama} ${r.alamat} ${r.desa} ${r.rt} ${r.jenisPpks}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1233,7 +1344,7 @@
 
   function renderDataTable() {
     const filtered = getFilteredPPKS();
-    document.getElementById('data-stat-total').textContent = `${filtered.length.toLocaleString('id-ID')} Jiwa`;
+    document.getElementById('data-stat-total').textContent = filtered.length.toLocaleString('id-ID');
 
     const tbody = document.getElementById('ppks-table-body');
     const emptyEl = document.getElementById('ppks-empty-state');
@@ -1254,44 +1365,58 @@
     const start = (AppState.dataPage - 1) * PAGE_SIZE;
     const slice = filtered.slice(start, start + PAGE_SIZE);
 
-    tbody.innerHTML = slice.map((r) => {
+    tbody.innerHTML = slice.map((r, idx) => {
+      const displayNo = r.no || (start + idx + 1);
       const aids = (r.bantuanDiterima || '').split(',').map((s) => s.trim()).filter(Boolean);
       const aidBadges = aids.length
-        ? aids.slice(0, 2).map((a) => `<span class="badge badge-mint">${escapeHtml(a)}</span>`).join(' ') +
-          (aids.length > 2 ? ` <span class="badge badge-neutral">+${aids.length - 2}</span>` : '')
+        ? aids.map((a) => `<span class="badge badge-mint">${escapeHtml(a)}</span>`).join(' ')
         : '<span class="badge badge-neutral">-</span>';
 
-      const thumb = r.fotoUrl
-        ? `<button type="button" class="thumb-btn" data-photo-url="${escapeHtml(r.fotoUrl)}" data-photo-name="${escapeHtml(r.nama)}" aria-label="Lihat foto ${escapeHtml(r.nama)}"><img src="${escapeHtml(r.fotoUrl)}" alt="Foto ${escapeHtml(r.nama)}" /></button>`
-        : `<span class="thumb-btn" style="cursor:default;" aria-label="Belum ada foto"><i data-lucide="image-off" style="width:16px;height:16px;"></i></span>`;
+      const hasCoords = r.latitude != null && r.longitude != null;
+      const routeBtn = hasCoords
+        ? `<a href="${buildGmapsRouteUrl(r.latitude, r.longitude)}" target="_blank" rel="noopener noreferrer" class="btn-rute-maps" title="Buka Rute Google Maps Langsung ke Lokasi">
+             ${buildRouteIconSvg()}
+             <span>Rute Maps</span>
+           </a>`
+        : '<span style="color:var(--text-muted);font-size:12px;">-</span>';
+
+      const photoBtn = r.fotoUrl
+        ? `<button type="button" class="btn-lihat-foto" data-photo-url="${escapeHtml(r.fotoUrl)}" data-photo-name="${escapeHtml(r.nama)}">
+             <i data-lucide="image" style="width:13px;height:13px;"></i>
+             <span>Lihat Foto</span>
+           </button>`
+        : '<span style="color:var(--text-muted);font-size:12px;">-</span>';
 
       return `
         <tr>
-          <td><strong style="color:var(--primary);">${escapeHtml(r.idPpks)}</strong></td>
+          <td>
+            <strong style="color:var(--primary);display:block;">${escapeHtml(r.idPpks)}</strong>
+            <span style="font-size:12px;color:var(--text-muted);">No. ${escapeHtml(displayNo)}</span>
+          </td>
           <td>
             <div style="font-weight:600;">${escapeHtml(r.nama)}</div>
-            <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(r.alamat)}</div>
+            <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(r.tempatLahir || r.desa)}</div>
           </td>
           <td>
-            <div>${escapeHtml(r.desa)}</div>
-            <div style="font-size:12px;color:var(--text-muted);">RT ${escapeHtml(r.rt || '001')}</div>
+            <span class="badge badge-info" style="margin-bottom:4px;">${escapeHtml(r.desa)}</span>
+            <div style="font-size:12px;color:var(--text-secondary);">${escapeHtml(r.alamat)} (RT ${escapeHtml(r.rt || '001')})</div>
           </td>
           <td>
-            <span class="badge badge-violet">${escapeHtml(r.jenisPpks)}</span>
+            <div style="font-weight:600;">${escapeHtml(r.jenisPpks)}</div>
+            <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(r.kelompokPpks)}</div>
           </td>
           <td><div style="display:flex;flex-wrap:wrap;gap:4px;">${aidBadges}</div></td>
-          <td>${thumb}</td>
+          <td>
+            <div class="lokasi-foto-stack">
+              ${routeBtn}
+              ${photoBtn}
+            </div>
+          </td>
           <td style="text-align:right;">
-            <div style="display:inline-flex;gap:6px;">
-              <button type="button" class="btn-action-icon btn-action-view" data-view-id="${escapeHtml(r.idPpks)}" aria-label="Detail ${escapeHtml(r.nama)}">
-                <i data-lucide="eye" style="width:16px;height:16px;"></i>
-              </button>
-              <button type="button" class="btn-action-icon btn-action-edit" data-edit-id="${escapeHtml(r.idPpks)}" aria-label="Edit ${escapeHtml(r.nama)}">
-                <i data-lucide="pencil" style="width:16px;height:16px;"></i>
-              </button>
-              <button type="button" class="btn-action-icon btn-action-delete" data-del-id="${escapeHtml(r.idPpks)}" aria-label="Hapus ${escapeHtml(r.nama)}">
-                <i data-lucide="trash-2" style="width:16px;height:16px;"></i>
-              </button>
+            <div class="table-action-group">
+              <button type="button" class="table-action-pill" data-view-id="${escapeHtml(r.idPpks)}">Detail</button>
+              <button type="button" class="table-action-pill edit" data-edit-id="${escapeHtml(r.idPpks)}">Edit</button>
+              <button type="button" class="table-action-pill delete" data-del-id="${escapeHtml(r.idPpks)}">Hapus</button>
             </div>
           </td>
         </tr>
@@ -1344,7 +1469,7 @@
     document.getElementById('detail-modal-title').textContent = r.nama;
     const gmapsBtn = document.getElementById('detail-btn-gmaps');
     if (r.latitude != null && r.longitude != null) {
-      gmapsBtn.href = `https://www.google.com/maps/dir/?api=1&destination=${r.latitude},${r.longitude}`;
+      gmapsBtn.href = buildGmapsRouteUrl(r.latitude, r.longitude);
       gmapsBtn.classList.remove('hidden');
     } else {
       gmapsBtn.classList.add('hidden');
