@@ -161,7 +161,7 @@
             </div>
           </div>
 
-          <div>
+          <div data-no-tamu="true">
             <div class="nav-group-label">Data &amp; Peta</div>
             <div class="nav-list">
               <button type="button" class="nav-link" data-nav="data">
@@ -173,7 +173,7 @@
             </div>
           </div>
 
-          <div>
+          <div data-no-tamu="true">
             <div class="nav-group-label">Sistem</div>
             <div class="nav-list">
               <button type="button" class="nav-link" data-nav="master">
@@ -219,7 +219,7 @@
               </svg>
             </div>
           </div>
-          <div class="search-box">
+          <div class="search-box" id="topbar-search-wrap" data-no-tamu="true">
             <i data-lucide="search"></i>
             <input id="global-search" type="search" class="search-input" placeholder="Cari nama warga atau jenis PPKS..." aria-label="Pencarian cepat data PPKS" />
           </div>
@@ -256,7 +256,7 @@
                 <i data-lucide="send" style="width:15px;height:15px;"></i>
                 <span>Buka Peta Penuh</span>
               </button>
-              <button type="button" id="btn-dash-add" class="btn btn-primary">
+              <button type="button" id="btn-dash-add" class="btn btn-primary" data-no-tamu="true">
                 <i data-lucide="plus" style="width:16px;height:16px;"></i>
                 <span>Tambah PPKS</span>
               </button>
@@ -400,7 +400,7 @@
                   <select id="dash-map-select-desa" class="form-control" style="min-height:36px;width:auto;min-width:150px;" aria-label="Pilih Desa di Peta Dashboard">
                     <option value="">Semua Desa</option>
                   </select>
-                  <div class="dropdown-wrap">
+                  <div class="dropdown-wrap" data-no-tamu="true">
                     <button type="button" id="dash-btn-export" class="btn btn-outline btn-sm" aria-expanded="false">
                       <i data-lucide="download" style="width:14px;height:14px;"></i>
                       <span>Export</span>
@@ -425,9 +425,14 @@
               </div>
               <div class="preview-map-wrap" style="height:310px;">
                 <div id="dashboard-preview-map"></div>
-                <button type="button" id="dash-btn-map-layer" class="map-layer-fab" title="Ganti Tampilan Peta Jalan / Satelit" aria-label="Ganti layer peta dashboard">
-                  <i data-lucide="layers" style="width:17px;height:17px;"></i>
-                </button>
+                <div class="map-fab-stack">
+                  <button type="button" id="dash-btn-map-layer" class="map-layer-fab-btn" title="Ganti Peta Jalan / Satelit" aria-label="Ganti layer peta dashboard">
+                    <i data-lucide="layers" style="width:17px;height:17px;"></i>
+                  </button>
+                  <button type="button" id="dash-btn-map-symbols" class="map-layer-fab-btn" title="Tampilkan / Kosongkan Keterangan Simbol Peta" aria-label="Kosongkan keterangan simbol peta dashboard">
+                    <i data-lucide="eye-off" style="width:17px;height:17px;"></i>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -439,7 +444,7 @@
                 </div>
               </div>
               <div class="program-list" id="dash-program-list"></div>
-              <button type="button" class="btn btn-outline" style="width:100%;" data-nav="data">
+              <button type="button" id="dash-btn-view-all" class="btn btn-outline" style="width:100%;" data-nav="data" data-no-tamu="true">
                 <span>Lihat Semua Data</span>
                 <i data-lucide="arrow-right" style="width:15px;height:15px;"></i>
               </button>
@@ -461,7 +466,7 @@
                 <i data-lucide="rotate-ccw" style="width:15px;height:15px;"></i>
                 <span>Reset Filter</span>
               </button>
-              <button type="button" id="btn-map-add" class="btn btn-primary">
+              <button type="button" id="btn-map-add" class="btn btn-primary" data-no-tamu="true">
                 <i data-lucide="map-pin-plus" style="width:16px;height:16px;"></i>
                 <span>Input Titik Baru</span>
               </button>
@@ -502,18 +507,30 @@
                 <span><i class="legend-dot" style="background:#4F46E5;"></i>Lansia &amp; Disabilitas (2 jenis)</span>
                 <span><i class="legend-dot" style="background:#EA580C;"></i>Ketunaan Sosial (11 jenis)</span>
                 <span><i class="legend-dot" style="background:#0D9488;"></i>Kerentanan &amp; Bencana (6 jenis)</span>
+                <span><i class="legend-dot" style="background:#DC2626;"></i>Kantor Kec. Mataraman</span>
               </div>
-              <div style="font-size:12.5px;font-weight:600;color:var(--primary);">
-                Menampilkan <span id="main-map-count">0</span> titik lokasi
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+                <button type="button" id="btn-toggle-map-symbols" class="btn btn-outline btn-sm" title="Sembunyikan atau tampilkan keterangan/simbol bawaan peta agar titik PPKS lebih jelas">
+                  <i data-lucide="eye-off" style="width:14px;height:14px;"></i>
+                  <span id="lbl-map-symbols">Kosongkan Simbol Peta</span>
+                </button>
+                <div style="font-size:12.5px;font-weight:600;color:var(--primary);">
+                  Menampilkan <span id="main-map-count">0</span> titik lokasi
+                </div>
               </div>
             </div>
           </div>
 
           <div class="full-map-container">
             <div id="main-map"></div>
-            <button type="button" id="btn-toggle-map-layer" class="map-layer-fab" title="Ganti Peta Jalan / Satelit" aria-label="Ganti tampilan peta jalan atau satelit">
-              <i data-lucide="layers" style="width:18px;height:18px;"></i>
-            </button>
+            <div class="map-fab-stack">
+              <button type="button" id="btn-toggle-map-layer" class="map-layer-fab-btn" title="Ganti Peta Jalan / Satelit" aria-label="Ganti tampilan peta jalan atau satelit">
+                <i data-lucide="layers" style="width:18px;height:18px;"></i>
+              </button>
+              <button type="button" id="btn-map-center-office" class="map-layer-fab-btn" title="Pusatkan ke Kantor Kecamatan Mataraman" aria-label="Pusatkan peta ke Kantor Kecamatan Mataraman">
+                <i data-lucide="landmark" style="width:17px;height:17px;"></i>
+              </button>
+            </div>
           </div>
         </section>
 
@@ -1077,17 +1094,17 @@
     </div>
 
     <!-- Mobile Bottom Navigation -->
-    <nav class="mobile-bottom-nav" aria-label="Navigasi Mobile">
+    <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Navigasi Mobile">
       <button type="button" class="mobile-nav-item active" data-nav="dashboard">
         <i data-lucide="layout-dashboard" style="width:19px;height:19px;"></i><span>Dashboard</span>
       </button>
       <button type="button" class="mobile-nav-item" data-nav="peta">
         <i data-lucide="map" style="width:19px;height:19px;"></i><span>Peta</span>
       </button>
-      <button type="button" class="mobile-nav-item" data-nav="data">
+      <button type="button" class="mobile-nav-item" data-nav="data" data-no-tamu="true">
         <i data-lucide="users" style="width:19px;height:19px;"></i><span>Data</span>
       </button>
-      <button type="button" class="mobile-nav-item" data-nav="input">
+      <button type="button" class="mobile-nav-item" data-nav="input" data-no-tamu="true">
         <i data-lucide="plus-circle" style="width:19px;height:19px;"></i><span>Input</span>
       </button>
       <button type="button" id="btn-mobile-more" class="mobile-nav-item">
@@ -1105,10 +1122,10 @@
           <i data-lucide="x" style="width:18px;height:18px;"></i>
         </button>
       </div>
-      <button type="button" class="nav-link" data-nav="master">
+      <button type="button" class="nav-link" data-nav="master" data-no-tamu="true">
         <i data-lucide="database"></i><span>Master Referensi</span>
       </button>
-      <button type="button" class="nav-link" data-nav="log">
+      <button type="button" class="nav-link" data-nav="log" data-no-tamu="true">
         <i data-lucide="history"></i><span>Log Aktivitas</span>
       </button>
       <button type="button" id="mobile-btn-pengaturan" class="nav-link" data-nav="pengaturan" data-kecamatan-only="true">
@@ -1243,8 +1260,9 @@
           <div class="form-group">
             <label class="form-label" for="usr-role">Peran</label>
             <select id="usr-role" class="form-control">
-              <option value="ADMIN_DESA">ADMIN_DESA</option>
-              <option value="ADMIN_KECAMATAN">ADMIN_KECAMATAN</option>
+              <option value="ADMIN_DESA">ADMIN_DESA (Kelola 1 Desa)</option>
+              <option value="ADMIN_KECAMATAN">ADMIN_KECAMATAN (Akses Penuh)</option>
+              <option value="TAMU">TAMU (Hanya Lihat Dashboard &amp; Peta)</option>
             </select>
           </div>
           <div class="form-group" id="wrap-usr-desa">

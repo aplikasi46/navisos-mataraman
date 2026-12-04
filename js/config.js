@@ -11,9 +11,9 @@ window.NAVISOS_CONFIG = {
   GAS_URL: 'https://script.google.com/macros/s/AKfycbz5pdUWkGv7j6L72jrsTz1AE7zPnWcDySmKfmTUASixMw064SJ6QsnTuO46qSAw8Ydp/exec',
   STORAGE_PREFIX: 'navisos_pro_v2_',
   DEFAULT_CENTER: {
-    lat: -3.32190,
-    lng: 114.98765,
-    zoom: 12
+    lat: -3.32417864,
+    lng: 114.96950095,
+    zoom: 13
   },
   DEFAULT_BRAND: {
     APP_NAME: 'NaviSos',

@@ -41,11 +41,13 @@
     try { window.localStorage.removeItem(STORE_PREFIX + key); } catch (_) {}
   }
 
+  const KANTOR_KEC_COORDS = { lat: -3.32417864, lng: 114.96950095 };
+
   // Application State
   const AppState = {
     token: null,
     user: null,
-    config: { ...(CFG.DEFAULT_BRAND || {}), KECAMATAN_LAT: -3.3219, KECAMATAN_LNG: 114.98765 },
+    config: { ...(CFG.DEFAULT_BRAND || {}), KECAMATAN_LAT: KANTOR_KEC_COORDS.lat, KECAMATAN_LNG: KANTOR_KEC_COORDS.lng },
     desa: [],
     referensi: [],
     ppks: [],
@@ -55,7 +57,9 @@
     dataPage: 1,
     masterTab: 'DESA',
     mapLayer: 'osm',
+    mapHideSymbols: false,
     previewLayer: 'osm',
+    previewHideSymbols: false,
     pendingPhotoBase64: '',
     pendingPhotoRemoved: false,
     pendingPdfDoc: null,
@@ -66,10 +70,12 @@
   // Map & Chart Handles
   let previewMap = null;
   let previewCluster = null;
-  let previewTileLayers = {};
+  let previewTileLayer = null;
+  let previewOfficeMarker = null;
   let mainMap = null;
   let mainCluster = null;
-  let mainTileLayers = {};
+  let mainTileLayer = null;
+  let mainOfficeMarker = null;
   let pickerMap = null;
   let pickerMarker = null;
   let pickerAccuracyCircle = null;
@@ -147,6 +153,8 @@
     storeSet('theme', next);
     if (AppState.user) {
       renderCharts();
+      if (AppState.previewHideSymbols) applyPreviewTiles();
+      if (AppState.mapHideSymbols) applyMainMapTiles();
     }
   }
 
@@ -369,10 +377,20 @@
     document.getElementById('dash-btn-map-layer').addEventListener('click', () => {
       switchPreviewLayer(AppState.previewLayer === 'osm' ? 'sat' : 'osm');
     });
+    document.getElementById('dash-btn-map-symbols').addEventListener('click', () => {
+      togglePreviewSymbols();
+    });
 
     // Peta Sebaran Controls
     document.getElementById('btn-toggle-map-layer').addEventListener('click', () => {
       switchMapLayer(AppState.mapLayer === 'osm' ? 'sat' : 'osm');
+    });
+    document.getElementById('btn-toggle-map-symbols').addEventListener('click', () => {
+      toggleMainMapSymbols();
+    });
+    document.getElementById('btn-map-center-office').addEventListener('click', () => {
+      flyMapToKecamatan();
+      if (mainOfficeMarker) mainOfficeMarker.openPopup();
     });
     document.getElementById('map-select-desa').addEventListener('change', (e) => {
       const desaName = e.target.value;
@@ -387,11 +405,11 @@
     document.getElementById('map-filter-jenis').addEventListener('change', renderMainMapMarkers);
     document.getElementById('map-filter-bantuan').addEventListener('change', renderMainMapMarkers);
     document.getElementById('btn-map-reset').addEventListener('click', () => {
-      if (AppState.user && AppState.user.role === 'ADMIN_KECAMATAN') {
+      if (AppState.user && AppState.user.role === 'ADMIN_DESA') {
+        flyMapToDesa(AppState.user.desaBinaan);
+      } else {
         document.getElementById('map-select-desa').value = '';
         flyMapToKecamatan();
-      } else if (AppState.user) {
-        flyMapToDesa(AppState.user.desaBinaan);
       }
       document.getElementById('map-filter-kelompok').value = '';
       populateFilterJenisDropdown('map-filter-kelompok', 'map-filter-jenis', 'Semua Jenis PPKS');
@@ -456,7 +474,8 @@
     document.getElementById('config-form').addEventListener('submit', handleConfigSubmit);
     document.getElementById('btn-add-user').addEventListener('click', () => openUserModal());
     document.getElementById('usr-role').addEventListener('change', (e) => {
-      document.getElementById('wrap-usr-desa').classList.toggle('hidden', e.target.value === 'ADMIN_KECAMATAN');
+      const noDesa = e.target.value === 'ADMIN_KECAMATAN' || e.target.value === 'TAMU';
+      document.getElementById('wrap-usr-desa').classList.toggle('hidden', noDesa);
     });
     document.getElementById('user-form').addEventListener('submit', handleUserSubmit);
 
@@ -605,16 +624,23 @@
 
   function applyRoleGuards() {
     if (!AppState.user) return;
-    const isKecamatan = AppState.user.role === 'ADMIN_KECAMATAN';
+    const role = AppState.user.role;
+    const isKecamatan = role === 'ADMIN_KECAMATAN';
+    const isTamu = role === 'TAMU';
+    const isDesa = role === 'ADMIN_DESA';
 
-    // Hapus / sembunyikan total seluruh menu & elemen Pengaturan untuk ADMIN_DESA
+    // Hapus / sembunyikan total seluruh menu & elemen Pengaturan untuk non-ADMIN_KECAMATAN
     document.querySelectorAll('[data-kecamatan-only="true"]').forEach((el) => {
-      if (isKecamatan) {
-        el.classList.remove('hidden');
-      } else {
-        el.classList.add('hidden');
-      }
+      el.classList.toggle('hidden', !isKecamatan);
     });
+
+    // Sembunyikan seluruh menu & tombol tulis/ekspor/tabel bagi akun TAMU
+    document.querySelectorAll('[data-no-tamu="true"]').forEach((el) => {
+      el.classList.toggle('hidden', isTamu);
+    });
+
+    const mobileNav = document.getElementById('mobile-bottom-nav');
+    if (mobileNav) mobileNav.classList.toggle('is-tamu', isTamu);
 
     // Profil & Scope Badges
     const initials = (AppState.user.namaPetugas || 'NV')
@@ -627,14 +653,14 @@
     document.getElementById('sidebar-avatar').textContent = initials;
     document.getElementById('topbar-avatar-btn').textContent = initials;
     document.getElementById('sidebar-user-name').textContent = AppState.user.namaPetugas;
-    document.getElementById('sidebar-user-role').textContent = isKecamatan
-      ? 'Kecamatan Mataraman'
-      : `Desa ${AppState.user.desaBinaan}`;
+    document.getElementById('sidebar-user-role').textContent = isTamu
+      ? 'Akun Tamu (Lihat Saja)'
+      : (isDesa ? `Desa ${AppState.user.desaBinaan}` : 'Kecamatan Mataraman');
 
     const topScope = document.getElementById('topbar-scope-pill');
-    topScope.textContent = isKecamatan
-      ? 'Kecamatan Mataraman • 15 Desa'
-      : `Desa ${AppState.user.desaBinaan}`;
+    topScope.textContent = isTamu
+      ? 'Mode Tamu • Lihat Saja'
+      : (isDesa ? `Desa ${AppState.user.desaBinaan}` : 'Kecamatan Mataraman • 15 Desa');
 
     // Topbar avatar hanya mengarah ke Pengaturan untuk ADMIN_KECAMATAN
     const topAvatarBtn = document.getElementById('topbar-avatar-btn');
@@ -642,26 +668,32 @@
     topAvatarBtn.style.cursor = isKecamatan ? 'pointer' : 'default';
 
     // Update scope labels
-    const scopeText = isKecamatan ? 'Kecamatan Mataraman' : `Desa ${AppState.user.desaBinaan}`;
+    const scopeText = isDesa ? `Desa ${AppState.user.desaBinaan}` : 'Kecamatan Mataraman';
     document.getElementById('data-eyebrow-scope').textContent = scopeText;
     document.getElementById('master-eyebrow-scope').textContent = scopeText;
-    document.getElementById('data-stat-scope').textContent = isKecamatan ? `${AppState.desa.length || 15} Desa` : AppState.user.desaBinaan;
-    document.getElementById('dash-scope-subtitle').textContent = isKecamatan
-      ? 'Ringkasan data PPKS wilayah Kecamatan Mataraman (15 Desa)'
-      : `Ringkasan data PPKS wilayah Desa ${AppState.user.desaBinaan}`;
-    document.getElementById('peta-scope-subtitle').textContent = isKecamatan
-      ? 'Filter cakupan Per Desa atau Se-Kecamatan Mataraman, 26 Jenis PPKS, dan Program Bantuan'
-      : `Peta sebaran & navigasi rute lokasi warga PPKS Desa ${AppState.user.desaBinaan}`;
+    document.getElementById('data-stat-scope').textContent = isDesa ? AppState.user.desaBinaan : `${AppState.desa.length || 15} Desa`;
+    document.getElementById('dash-scope-subtitle').textContent = isTamu
+      ? 'Mode Tamu (Hanya Lihat) — Ringkasan data PPKS Kecamatan Mataraman'
+      : (isDesa
+        ? `Ringkasan data PPKS wilayah Desa ${AppState.user.desaBinaan}`
+        : 'Ringkasan data PPKS wilayah Kecamatan Mataraman (15 Desa)');
+    document.getElementById('peta-scope-subtitle').textContent = isDesa
+      ? `Peta sebaran & navigasi rute lokasi warga PPKS Desa ${AppState.user.desaBinaan}`
+      : 'Filter cakupan Per Desa atau Se-Kecamatan Mataraman, 26 Jenis PPKS, dan Program Bantuan';
 
     // Isolasi kontrol mode Kecamatan/Desa pada Dashboard untuk ADMIN_DESA
     const dashModeWrap = document.getElementById('dash-map-mode-wrap');
-    if (dashModeWrap) dashModeWrap.classList.toggle('hidden', !isKecamatan);
+    if (dashModeWrap) dashModeWrap.classList.toggle('hidden', isDesa);
   }
 
   // ==========================================================================
   // SPA ROUTER (0 ms)
   // ==========================================================================
   function navigateTo(section) {
+    if (AppState.user && AppState.user.role === 'TAMU' && section !== 'dashboard' && section !== 'peta') {
+      showToast('Akun Tamu hanya diperbolehkan melihat Dashboard dan Peta Sebaran.', 'warning');
+      section = 'dashboard';
+    }
     if (section === 'pengaturan' && AppState.user && AppState.user.role !== 'ADMIN_KECAMATAN') {
       showToast('Akses ditolak: menu Pengaturan khusus Admin Kecamatan.', 'warning');
       section = 'dashboard';
@@ -736,7 +768,7 @@
   }
 
   function populateAllDropdowns() {
-    const isKecamatan = AppState.user && AppState.user.role === 'ADMIN_KECAMATAN';
+    const isDesa = AppState.user && AppState.user.role === 'ADMIN_DESA';
     const myDesa = AppState.user ? AppState.user.desaBinaan : '';
     const desaNames = AppState.desa.map((d) => d.Nama_Desa);
 
@@ -756,7 +788,7 @@
           desaNames.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
       }
 
-      if (!isKecamatan && id !== 'usr-desa') {
+      if (isDesa && id !== 'usr-desa') {
         sel.value = myDesa;
         sel.disabled = true;
       } else {
@@ -987,19 +1019,19 @@
       }
     });
 
-    // 3. Area Chart: Konteks Dinamis (15 Desa untuk Kecamatan vs per RT untuk Admin Desa)
-    const isKecamatan = AppState.user && AppState.user.role === 'ADMIN_KECAMATAN';
-    document.getElementById('area-chart-title').textContent = isKecamatan
+    // 3. Area Chart: Konteks Dinamis (15 Desa untuk Kecamatan/Tamu vs per RT untuk Admin Desa)
+    const isDesaOnly = AppState.user && AppState.user.role === 'ADMIN_DESA';
+    document.getElementById('area-chart-title').textContent = !isDesaOnly
       ? 'Sebaran per 15 Desa'
       : `Sebaran per RT (Desa ${AppState.user ? AppState.user.desaBinaan : ''})`;
-    document.getElementById('area-chart-subtitle').textContent = isKecamatan
+    document.getElementById('area-chart-subtitle').textContent = !isDesaOnly
       ? 'Perbandingan jumlah terdata tiap desa'
       : 'Perbandingan jumlah terdata tiap RT';
 
     let areaLabels = [];
     let ppksSeries = [];
 
-    if (isKecamatan) {
+    if (!isDesaOnly) {
       const desaNames = AppState.desa.map((d) => d.Nama_Desa);
       areaLabels = desaNames;
       ppksSeries = desaNames.map((n) => list.filter((r) => r.desa === n).length);
@@ -1080,19 +1112,27 @@
   // ==========================================================================
   // MAPS (Leaflet + MarkerCluster + OSM/Esri Satellite + GPS Picker)
   // ==========================================================================
+  function getKecamatanCenterCoords() {
+    const cfgLat = parseCoord(AppState.config.KECAMATAN_LAT);
+    const cfgLng = parseCoord(AppState.config.KECAMATAN_LNG);
+    // Jika masih koordinat lama (-3.3219, 114.98765), arahkan ke titik resmi Kantor Kecamatan Mataraman
+    const isLegacyDefault = cfgLat != null && Math.abs(cfgLat - (-3.3219)) < 0.0002 && Math.abs((cfgLng || 0) - 114.98765) < 0.0002;
+    if (cfgLat == null || cfgLng == null || isLegacyDefault) {
+      return [KANTOR_KEC_COORDS.lat, KANTOR_KEC_COORDS.lng];
+    }
+    return [cfgLat, cfgLng];
+  }
+
   function getDefaultMapCenter() {
-    const isKecamatan = AppState.user && AppState.user.role === 'ADMIN_KECAMATAN';
-    if (!isKecamatan && AppState.user) {
+    const isDesaOnly = AppState.user && AppState.user.role === 'ADMIN_DESA';
+    if (isDesaOnly) {
       const myDesaObj = AppState.desa.find((d) => d.Nama_Desa === AppState.user.desaBinaan);
       if (myDesaObj) {
-        return [Number(myDesaObj.Lat_Pusat) || -3.3219, Number(myDesaObj.Lng_Pusat) || 114.98765, 14];
+        return [parseCoord(myDesaObj.Lat_Pusat) || KANTOR_KEC_COORDS.lat, parseCoord(myDesaObj.Lng_Pusat) || KANTOR_KEC_COORDS.lng, 14];
       }
     }
-    return [
-      Number(AppState.config.KECAMATAN_LAT) || -3.3219,
-      Number(AppState.config.KECAMATAN_LNG) || 114.98765,
-      12
-    ];
+    const [kLat, kLng] = getKecamatanCenterCoords();
+    return [kLat, kLng, 13];
   }
 
   function parseCoord(val) {
@@ -1101,7 +1141,32 @@
     return Number.isFinite(n) && n !== 0 ? n : null;
   }
 
-  function createFastTileLayer(mode = 'osm') {
+  function createFastTileLayer(mode = 'osm', hideSymbols = false) {
+    if (hideSymbols) {
+      if (mode === 'sat') {
+        // Satelit murni tanpa label jalan/ikon POI
+        return L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+          subdomains: ['0', '1', '2', '3'],
+          maxZoom: 20,
+          keepBuffer: 2,
+          updateWhenIdle: true,
+          updateWhenZooming: false,
+          attribution: '&copy; Google Satellite'
+        });
+      }
+      // Peta jalan polos tanpa simbol/POI agar titik PPKS sangat jelas
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      const cartoStyle = isDark ? 'dark_nolabels' : 'light_nolabels';
+      return L.tileLayer(`https://{s}.basemaps.cartocdn.com/${cartoStyle}/{z}/{x}/{y}{r}.png`, {
+        subdomains: ['a', 'b', 'c', 'd'],
+        maxZoom: 20,
+        keepBuffer: 2,
+        updateWhenIdle: true,
+        updateWhenZooming: false,
+        attribution: '&copy; CartoDB'
+      });
+    }
+
     const lyrs = mode === 'sat' ? 'y' : 'm';
     return L.tileLayer(`https://mt{s}.google.com/vt/lyrs=${lyrs}&x={x}&y={y}&z={z}`, {
       subdomains: ['0', '1', '2', '3'],
@@ -1111,6 +1176,40 @@
       updateWhenZooming: false,
       attribution: '&copy; Google Maps'
     });
+  }
+
+  function createOfficeMarker(targetMap) {
+    const officeIcon = L.divIcon({
+      className: 'navisos-pin-marker',
+      iconSize: [34, 44],
+      iconAnchor: [17, 43],
+      popupAnchor: [0, -38],
+      html: `
+        <svg width="34" height="44" viewBox="0 0 24 32" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 1.5C6.75 1.5 2.5 5.75 2.5 11c0 6.9 8.2 16.5 9.1 17.6a.55.55 0 0 0 .8 0C13.3 27.5 21.5 17.9 21.5 11c0-5.25-4.25-9.5-9.5-9.5z" fill="#DC2626" stroke="#FFFFFF" stroke-width="2"/>
+          <path d="M7.5 14h9M8.5 14V10m2.3 4V10m2.4 4V10m2.3 4V10M7 10l5-3 5 3H7z" fill="none" stroke="#FFFFFF" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      `
+    });
+    const officeUrl = buildGmapsRouteUrl(KANTOR_KEC_COORDS.lat, KANTOR_KEC_COORDS.lng);
+    const marker = L.marker([KANTOR_KEC_COORDS.lat, KANTOR_KEC_COORDS.lng], {
+      icon: officeIcon,
+      zIndexOffset: 900
+    }).addTo(targetMap);
+
+    marker.bindPopup(`
+      <div style="display:flex;flex-direction:column;gap:6px;min-width:230px;">
+        <span class="badge badge-danger" style="width:fit-content;">Pusat Pemerintahan</span>
+        <div style="font-weight:700;font-size:15px;">Kantor Kecamatan Mataraman</div>
+        <div style="font-size:12px;color:#475569;">Kabupaten Banjar, Kalimantan Selatan</div>
+        <div class="tabular-nums" style="font-size:11.5px;color:#64748B;">${KANTOR_KEC_COORDS.lat}, ${KANTOR_KEC_COORDS.lng}</div>
+        <a href="${officeUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="margin-top:4px;min-height:34px;color:#fff;">
+          ${buildRouteIconSvg()}
+          <span>Rute ke Kantor Kecamatan</span>
+        </a>
+      </div>
+    `, { maxWidth: 280 });
+    return marker;
   }
 
   function createPinIcon(kelompok) {
@@ -1201,8 +1300,9 @@
         lat = parseCoord(sample.latitude);
         lng = parseCoord(sample.longitude);
       } else {
-        lat = parseCoord(AppState.config.KECAMATAN_LAT) || -3.3219;
-        lng = parseCoord(AppState.config.KECAMATAN_LNG) || 114.98765;
+        const [kLat, kLng] = getKecamatanCenterCoords();
+        lat = kLat;
+        lng = kLng;
       }
     }
     return [lat, lng];
@@ -1224,9 +1324,8 @@
         fadeAnimation: false,
         preferCanvas: true
       }).setView([lat, lng], zoom);
-      previewTileLayers.osm = createFastTileLayer('osm');
-      previewTileLayers.sat = createFastTileLayer('sat');
-      previewTileLayers.osm.addTo(previewMap);
+      previewTileLayer = createFastTileLayer(AppState.previewLayer, AppState.previewHideSymbols).addTo(previewMap);
+      previewOfficeMarker = createOfficeMarker(previewMap);
       previewCluster = L.markerClusterGroup({
         chunkedLoading: true,
         animate: false,
@@ -1257,13 +1356,28 @@
     previewMap.setView([lat, lng], zoom, { animate: false });
   }
 
+  function applyPreviewTiles() {
+    if (!previewMap) return;
+    if (previewTileLayer) previewMap.removeLayer(previewTileLayer);
+    previewTileLayer = createFastTileLayer(AppState.previewLayer, AppState.previewHideSymbols).addTo(previewMap);
+  }
+
   function switchPreviewLayer(layerKey) {
     AppState.previewLayer = layerKey;
     const btn = document.getElementById('dash-btn-map-layer');
     if (btn) btn.classList.toggle('is-sat', layerKey === 'sat');
-    if (!previewMap) return;
-    Object.values(previewTileLayers).forEach((l) => previewMap.removeLayer(l));
-    previewTileLayers[layerKey].addTo(previewMap);
+    applyPreviewTiles();
+  }
+
+  function togglePreviewSymbols() {
+    AppState.previewHideSymbols = !AppState.previewHideSymbols;
+    const btn = document.getElementById('dash-btn-map-symbols');
+    if (btn) btn.classList.toggle('is-active', AppState.previewHideSymbols);
+    applyPreviewTiles();
+    showToast(
+      AppState.previewHideSymbols ? 'Keterangan simbol peta dikosongkan.' : 'Keterangan simbol peta ditampilkan.',
+      'info'
+    );
   }
 
   function initOrRefreshMainMap() {
@@ -1274,9 +1388,8 @@
         preferCanvas: true,
         fadeAnimation: false
       }).setView([lat, lng], zoom);
-      mainTileLayers.osm = createFastTileLayer('osm');
-      mainTileLayers.sat = createFastTileLayer('sat');
-      mainTileLayers.osm.addTo(mainMap);
+      mainTileLayer = createFastTileLayer(AppState.mapLayer, AppState.mapHideSymbols).addTo(mainMap);
+      mainOfficeMarker = createOfficeMarker(mainMap);
       mainCluster = L.markerClusterGroup({
         chunkedLoading: true,
         animate: false,
@@ -1297,23 +1410,38 @@
     renderMainMapMarkers();
   }
 
+  function applyMainMapTiles() {
+    if (!mainMap) return;
+    if (mainTileLayer) mainMap.removeLayer(mainTileLayer);
+    mainTileLayer = createFastTileLayer(AppState.mapLayer, AppState.mapHideSymbols).addTo(mainMap);
+  }
+
   function switchMapLayer(layerKey) {
     AppState.mapLayer = layerKey;
     const btn = document.getElementById('btn-toggle-map-layer');
     if (btn) btn.classList.toggle('is-sat', layerKey === 'sat');
-    if (!mainMap) return;
-    Object.values(mainTileLayers).forEach((l) => mainMap.removeLayer(l));
-    mainTileLayers[layerKey].addTo(mainMap);
+    applyMainMapTiles();
+  }
+
+  function toggleMainMapSymbols() {
+    AppState.mapHideSymbols = !AppState.mapHideSymbols;
+    const btn = document.getElementById('btn-toggle-map-symbols');
+    const lbl = document.getElementById('lbl-map-symbols');
+    if (btn) {
+      btn.classList.toggle('btn-soft', AppState.mapHideSymbols);
+      btn.classList.toggle('btn-outline', !AppState.mapHideSymbols);
+    }
+    if (lbl) {
+      lbl.textContent = AppState.mapHideSymbols ? 'Tampilkan Simbol Peta' : 'Kosongkan Simbol Peta';
+    }
+    applyMainMapTiles();
   }
 
   function flyMapToKecamatan() {
     if (!mainMap) return;
+    const [kLat, kLng] = getKecamatanCenterCoords();
     mainMap.invalidateSize(false);
-    mainMap.setView(
-      [parseCoord(AppState.config.KECAMATAN_LAT) || -3.3219, parseCoord(AppState.config.KECAMATAN_LNG) || 114.98765],
-      12,
-      { animate: false }
-    );
+    mainMap.setView([kLat, kLng], 13, { animate: false });
   }
 
   function flyMapToDesa(desaName) {
@@ -1672,7 +1800,10 @@
       gmapsBtn.classList.add('hidden');
     }
 
-    document.getElementById('detail-btn-edit').onclick = () => {
+    const editBtn = document.getElementById('detail-btn-edit');
+    const hideEdit = AppState.currentSection === 'peta' || (AppState.user && AppState.user.role === 'TAMU');
+    editBtn.classList.toggle('hidden', hideEdit);
+    editBtn.onclick = () => {
       closeModal('modal-detail');
       startEditPPKS(r.idPpks);
     };
@@ -2220,12 +2351,14 @@
     document.getElementById('cfg-folder-id').textContent = AppState.config.ROOT_FOLDER_ID || '-';
     document.getElementById('cfg-gas-url').textContent = CFG.GAS_URL || '-';
 
-    document.getElementById('users-table-body').innerHTML = AppState.users.map((u) => `
+    document.getElementById('users-table-body').innerHTML = AppState.users.map((u) => {
+      const roleCls = u.role === 'ADMIN_KECAMATAN' ? 'badge-violet' : (u.role === 'TAMU' ? 'badge-mint' : 'badge-neutral');
+      return `
       <tr>
         <td><strong style="color:var(--primary);">${escapeHtml(u.userId)}</strong></td>
         <td>${escapeHtml(u.username)}</td>
         <td>${escapeHtml(u.namaPetugas)}</td>
-        <td><span class="badge ${u.role === 'ADMIN_KECAMATAN' ? 'badge-violet' : 'badge-neutral'}">${escapeHtml(u.role)}</span></td>
+        <td><span class="badge ${roleCls}">${escapeHtml(u.role)}</span></td>
         <td>${escapeHtml(u.desaBinaan)}</td>
         <td><span class="badge ${u.statusAktif === 'AKTIF' ? 'badge-mint' : 'badge-danger'}">${escapeHtml(u.statusAktif)}</span></td>
         <td style="text-align:right;">
@@ -2235,7 +2368,8 @@
           </div>
         </td>
       </tr>
-    `).join('');
+    `;
+    }).join('');
 
     document.querySelectorAll('[data-edit-user]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -2279,7 +2413,8 @@
     document.getElementById('usr-password').value = '';
     document.getElementById('usr-status').value = usr ? usr.statusAktif : 'AKTIF';
     document.getElementById('usr-pwd-hint').textContent = usr ? '(kosongkan jika tidak mengubah)' : '(wajib untuk akun baru)';
-    document.getElementById('wrap-usr-desa').classList.toggle('hidden', document.getElementById('usr-role').value === 'ADMIN_KECAMATAN');
+    const curRole = document.getElementById('usr-role').value;
+    document.getElementById('wrap-usr-desa').classList.toggle('hidden', curRole === 'ADMIN_KECAMATAN' || curRole === 'TAMU');
     openModal('modal-user');
   }
 
