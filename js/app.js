@@ -922,7 +922,7 @@
       list.filter((r) => r.kelompokPpks === 'Kelompok Ketunaan Sosial & Penyimpangan Perilaku').length,
       list.filter((r) => r.kelompokPpks === 'Kelompok Kerentanan Sosial, Keluarga & Bencana').length
     ];
-    const donutColors = ['#0EA5E9', '#6D28D9', '#D97706', '#0D9488'];
+    const donutColors = ['#0EA5E9', '#4F46E5', '#EA580C', '#0D9488'];
     const donutLabels = ['Anak', 'Lansia & Disabilitas', 'Ketunaan Sosial', 'Kerentanan & Bencana'];
     const total = donutData.reduce((a, b) => a + b, 0);
 
@@ -1114,32 +1114,26 @@
   }
 
   function createPinIcon(kelompok) {
-    let color = '#6D28D9';
-    let innerSvg = '<circle cx="12" cy="10" r="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M8 15c1.2-1.6 6.8-1.6 8 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>';
-
+    let color = '#4F46E5';
     if (kelompok === 'Kelompok Anak') {
       color = '#0EA5E9';
-      innerSvg = '<circle cx="12" cy="11" r="4" fill="none" stroke="#fff" stroke-width="2"/><path d="M10.5 10.5h.01M13.5 10.5h.01M10.5 12.6c.8.8 2.2.8 3 0" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>';
     } else if (kelompok === 'Kelompok Lanjut Usia & Disabilitas') {
-      color = '#6D28D9';
-      innerSvg = '<path d="M12 15.5s-4.5-2.7-4.5-5.6a2.5 2.5 0 0 1 4.5-1.5 2.5 2.5 0 0 1 4.5 1.5c0 2.9-4.5 5.6-4.5 5.6z" fill="#fff"/>';
+      color = '#4F46E5';
     } else if (kelompok === 'Kelompok Ketunaan Sosial & Penyimpangan Perilaku') {
-      color = '#D97706';
-      innerSvg = '<path d="M12 7l4.5 2v3.2c0 2.8-1.9 5.2-4.5 6-2.6-.8-4.5-3.2-4.5-6V9L12 7z" fill="none" stroke="#fff" stroke-width="1.9"/><path d="M12 10.2v2.4M12 14.6h.01" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>';
+      color = '#EA580C';
     } else if (kelompok === 'Kelompok Kerentanan Sosial, Keluarga & Bencana') {
       color = '#0D9488';
-      innerSvg = '<path d="M7.5 12L12 8l4.5 4M9 11v4.5h6V11" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>';
     }
 
     return L.divIcon({
       className: 'navisos-pin-marker',
-      iconSize: [34, 42],
-      iconAnchor: [17, 41],
-      popupAnchor: [0, -36],
+      iconSize: [30, 40],
+      iconAnchor: [15, 39],
+      popupAnchor: [0, -34],
       html: `
-        <svg width="34" height="42" viewBox="0 0 24 30" xmlns="http://www.w3.org/2000/svg">
-          <path d="M12 1C6.48 1 2 5.48 2 11c0 6.8 8.3 15.9 9.5 17.2a.7.7 0 0 0 1 0C13.7 26.9 22 17.8 22 11c0-5.52-4.48-10-10-10z" fill="${color}" stroke="#FFFFFF" stroke-width="1.8"/>
-          ${innerSvg}
+        <svg width="30" height="40" viewBox="0 0 24 32" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 1.5C6.75 1.5 2.5 5.75 2.5 11c0 6.9 8.2 16.5 9.1 17.6a.55.55 0 0 0 .8 0C13.3 27.5 21.5 17.9 21.5 11c0-5.25-4.25-9.5-9.5-9.5z" fill="${color}" stroke="#FFFFFF" stroke-width="2"/>
+          <circle cx="12" cy="11" r="3.3" fill="#FFFFFF"/>
         </svg>
       `
     });
