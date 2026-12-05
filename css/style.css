@@ -2484,38 +2484,20 @@ html[data-theme="dark"] .btn-rute-maps:hover {
   border-color: rgba(255, 255, 255, 0.18);
 }
 
-.rekap-scroll-wrap {
-  max-height: 330px;
-  overflow: auto;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-}
-
-.rekap-table th,
-.rekap-table td {
-  padding: 8px 10px;
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-
-.rekap-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--bg-subtle);
-}
-
-.rekap-total-row td {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  background: var(--primary-soft);
-  color: var(--primary-hover);
+.leaflet-tooltip.kantor-pin-label {
+  background: rgba(220, 38, 38, 0.94);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 10.5px;
   font-weight: 700;
-  border-top: 2px solid var(--primary);
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.24);
+  pointer-events: none;
 }
 
-[data-theme="dark"] .rekap-total-row td {
-  background: #272252;
-  color: #E0DCFF;
+.leaflet-tooltip.kantor-pin-label::before {
+  display: none;
 }

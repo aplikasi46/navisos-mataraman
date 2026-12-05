@@ -384,71 +384,40 @@
             </div>
           </div>
 
-          <!-- Bottom Row: Rekap Jumlah PPKS + 7 Program Progress Card -->
-          <div class="dashboard-bottom-grid">
-            <div class="card">
-              <div class="card-head" style="align-items:center;flex-wrap:wrap;gap:10px;">
-                <div>
-                  <h2 class="card-title" id="dash-rekap-title">Rekap Jumlah Data PPKS Per Desa &amp; Kecamatan</h2>
-                  <p class="card-subtitle" id="dash-rekap-subtitle">Ringkasan jumlah warga PPKS dan cakupan titik GPS tiap wilayah</p>
-                </div>
-                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                  <span class="pill-badge" id="dash-rekap-scope-badge" style="font-size:12px;">Kecamatan Mataraman &bull; 0 PPKS</span>
-                  <div class="dropdown-wrap" data-no-tamu="true">
-                    <button type="button" id="dash-btn-export" class="btn btn-outline btn-sm" aria-expanded="false">
-                      <i data-lucide="download" style="width:14px;height:14px;"></i>
-                      <span>Export</span>
-                      <i data-lucide="chevron-down" style="width:13px;height:13px;"></i>
-                    </button>
-                    <div id="dash-export-dropdown" class="dropdown-menu" role="menu">
-                      <button type="button" class="dropdown-item" data-export="xlsx">
-                        <i data-lucide="file-spreadsheet" style="width:15px;height:15px;color:var(--secondary-text);"></i>
-                        <span>Excel (.xlsx)</span>
-                      </button>
-                      <button type="button" class="dropdown-item" data-export="csv">
-                        <i data-lucide="file-text" style="width:15px;height:15px;color:var(--primary);"></i>
-                        <span>CSV (.csv)</span>
-                      </button>
-                      <button type="button" class="dropdown-item" data-export="pdf">
-                        <i data-lucide="file-down" style="width:15px;height:15px;color:var(--danger);"></i>
-                        <span>Unduh PDF</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
+          <!-- Bottom Row: 7 Program Progress Card -->
+          <div class="card" style="display:flex;flex-direction:column;gap:16px;">
+            <div class="card-head" style="align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:0;">
+              <div>
+                <h2 class="card-title">Sebaran Program Bantuan</h2>
+                <p class="card-subtitle">Cakupan 7 program bantuan sosial &amp; prioritas wilayah</p>
               </div>
-              <div class="rekap-scroll-wrap">
-                <table class="navisos-table rekap-table" aria-label="Tabel Rekap Jumlah Data PPKS Per Desa dan Kecamatan">
-                  <thead id="dash-rekap-head">
-                    <tr>
-                      <th>No</th>
-                      <th>Desa</th>
-                      <th style="text-align:right;">Anak</th>
-                      <th style="text-align:right;">Lansia &amp; Dis.</th>
-                      <th style="text-align:right;">Ketunaan</th>
-                      <th style="text-align:right;">Rentan</th>
-                      <th style="text-align:right;">Total</th>
-                      <th style="text-align:right;">Terpetakan</th>
-                    </tr>
-                  </thead>
-                  <tbody id="dash-rekap-body"></tbody>
-                </table>
+              <div class="dropdown-wrap" data-no-tamu="true">
+                <button type="button" id="dash-btn-export" class="btn btn-outline btn-sm" aria-expanded="false">
+                  <i data-lucide="download" style="width:14px;height:14px;"></i>
+                  <span>Export</span>
+                  <i data-lucide="chevron-down" style="width:13px;height:13px;"></i>
+                </button>
+                <div id="dash-export-dropdown" class="dropdown-menu" role="menu">
+                  <button type="button" class="dropdown-item" data-export="xlsx">
+                    <i data-lucide="file-spreadsheet" style="width:15px;height:15px;color:var(--secondary-text);"></i>
+                    <span>Excel (.xlsx)</span>
+                  </button>
+                  <button type="button" class="dropdown-item" data-export="csv">
+                    <i data-lucide="file-text" style="width:15px;height:15px;color:var(--primary);"></i>
+                    <span>CSV (.csv)</span>
+                  </button>
+                  <button type="button" class="dropdown-item" data-export="pdf">
+                    <i data-lucide="file-down" style="width:15px;height:15px;color:var(--danger);"></i>
+                    <span>Unduh PDF</span>
+                  </button>
+                </div>
               </div>
             </div>
-
-            <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
-              <div class="card-head" style="margin-bottom:2px;">
-                <div>
-                  <h2 class="card-title">Sebaran Program Bantuan</h2>
-                  <p class="card-subtitle">Cakupan 7 program &amp; desa prioritas</p>
-                </div>
-              </div>
-              <div class="program-list" id="dash-program-list"></div>
-              <button type="button" id="dash-btn-view-all" class="btn btn-outline" style="width:100%;" data-nav="data" data-no-tamu="true">
-                <span>Lihat Semua Data</span>
-                <i data-lucide="arrow-right" style="width:15px;height:15px;"></i>
-              </button>
-            </div>
+            <div class="program-list" id="dash-program-list"></div>
+            <button type="button" id="dash-btn-view-all" class="btn btn-outline" style="width:100%;" data-nav="data" data-no-tamu="true">
+              <span>Lihat Semua Data</span>
+              <i data-lucide="arrow-right" style="width:15px;height:15px;"></i>
+            </button>
           </div>
         </section>
 
@@ -1242,12 +1211,12 @@
           </div>
           <div id="wrap-mst-coords" class="hidden" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
             <div class="form-group">
-              <label class="form-label" for="mst-lat">Lat Pusat</label>
-              <input id="mst-lat" type="number" step="any" class="form-control" />
+              <label class="form-label" for="mst-lat">Lat Kantor Desa</label>
+              <input id="mst-lat" type="number" step="any" class="form-control tabular-nums" placeholder="-3.324179" />
             </div>
             <div class="form-group">
-              <label class="form-label" for="mst-lng">Lng Pusat</label>
-              <input id="mst-lng" type="number" step="any" class="form-control" />
+              <label class="form-label" for="mst-lng">Lng Kantor Desa</label>
+              <input id="mst-lng" type="number" step="any" class="form-control tabular-nums" placeholder="114.969501" />
             </div>
           </div>
           <div class="form-group" style="margin-bottom:0;">
@@ -1298,12 +1267,12 @@
             <label class="form-label" for="usr-desa">Desa Binaan</label>
             <select id="usr-desa" class="form-control"></select>
           </div>
-          <div class="form-group">
+          <div class="form-group hidden" id="wrap-usr-coords">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
               <label class="form-label" style="margin-bottom:0;">Titik Koordinat Akun</label>
               <button type="button" id="btn-usr-autofill-coords" class="btn btn-soft btn-sm" style="min-height:28px;padding:3px 9px;font-size:11.5px;">
                 <i data-lucide="locate-fixed" style="width:13px;height:13px;"></i>
-                <span>Isi Default Wilayah</span>
+                <span>Isi Default Kecamatan</span>
               </button>
             </div>
             <div class="form-row-2">
@@ -1316,7 +1285,7 @@
                 <input id="usr-lng" type="number" step="any" class="form-control tabular-nums" placeholder="114.969501" />
               </div>
             </div>
-            <p class="form-hint" style="margin-top:5px;">Digunakan sebagai titik fokus awal peta untuk akun ini (dan menyinkronkan pusat desa bagi ADMIN_DESA).</p>
+            <p class="form-hint" style="margin-top:5px;">Khusus akun Admin Kecamatan / Tamu. Titik koordinat kantor desa diatur di menu Master Referensi.</p>
           </div>
           <div class="form-group">
             <label class="form-label" for="usr-password">Kata Sandi <span id="usr-pwd-hint" style="font-size:11px;color:var(--text-muted);">(wajib untuk akun baru)</span></label>

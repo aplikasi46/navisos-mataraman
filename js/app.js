@@ -366,6 +366,7 @@
 
     document.getElementById('map-select-desa').addEventListener('change', (e) => {
       const desaName = e.target.value;
+      updateMainAnchorMarker(desaName, Boolean(desaName));
       if (desaName) flyMapToDesa(desaName);
       else flyMapToKecamatan();
       renderMainMapMarkers();
@@ -378,9 +379,11 @@
     document.getElementById('map-filter-bantuan').addEventListener('change', renderMainMapMarkers);
     document.getElementById('btn-map-reset').addEventListener('click', () => {
       if (AppState.user && AppState.user.role === 'ADMIN_DESA') {
+        updateMainAnchorMarker(AppState.user.desaBinaan);
         flyMapToDesa(AppState.user.desaBinaan);
       } else {
         document.getElementById('map-select-desa').value = '';
+        updateMainAnchorMarker('');
         flyMapToKecamatan();
       }
       document.getElementById('map-filter-kelompok').value = '';
@@ -446,20 +449,17 @@
     document.getElementById('config-form').addEventListener('submit', handleConfigSubmit);
     document.getElementById('btn-add-user').addEventListener('click', () => openUserModal());
     document.getElementById('usr-role').addEventListener('change', (e) => {
-      const noDesa = e.target.value === 'ADMIN_KECAMATAN' || e.target.value === 'TAMU';
+      const roleVal = e.target.value;
+      const noDesa = roleVal === 'ADMIN_KECAMATAN' || roleVal === 'TAMU';
       document.getElementById('wrap-usr-desa').classList.toggle('hidden', noDesa);
-      if (!document.getElementById('usr-id').value) {
-        fillDefaultUserModalCoords();
-      }
-    });
-    document.getElementById('usr-desa').addEventListener('change', () => {
-      if (!document.getElementById('usr-id').value) {
+      document.getElementById('wrap-usr-coords').classList.toggle('hidden', roleVal === 'ADMIN_DESA');
+      if (roleVal !== 'ADMIN_DESA' && !document.getElementById('usr-id').value) {
         fillDefaultUserModalCoords();
       }
     });
     document.getElementById('btn-usr-autofill-coords').addEventListener('click', () => {
       fillDefaultUserModalCoords();
-      showToast('Koordinat default wilayah berhasil diisi.', 'info');
+      showToast('Koordinat default Kantor Kecamatan berhasil diisi.', 'info');
     });
     document.getElementById('user-form').addEventListener('submit', handleUserSubmit);
 
@@ -665,12 +665,8 @@
       ? `Peta sebaran & navigasi rute lokasi warga PPKS Desa ${AppState.user.desaBinaan}`
       : 'Filter cakupan Per Desa atau Se-Kecamatan Mataraman, 26 Jenis PPKS, dan Program Bantuan';
 
-    const legendAnchor = document.getElementById('peta-legend-anchor');
-    if (legendAnchor) {
-      legendAnchor.innerHTML = isDesa
-        ? `<i class="legend-dot" style="background:#DC2626;"></i>Pusat Desa ${escapeHtml(AppState.user.desaBinaan)}`
-        : `<i class="legend-dot" style="background:#DC2626;"></i>Kantor Kec. Mataraman`;
-    }
+    const selectedMapDesa = document.getElementById('map-select-desa')?.value || '';
+    updatePetaAnchorLegend(selectedMapDesa);
   }
 
   // ==========================================================================
@@ -929,128 +925,6 @@
 
     renderCharts();
     renderDashProgramList();
-    renderDashRekapTable();
-  }
-
-  function renderDashRekapTable() {
-    const titleEl = document.getElementById('dash-rekap-title');
-    const subEl = document.getElementById('dash-rekap-subtitle');
-    const badgeEl = document.getElementById('dash-rekap-scope-badge');
-    const headEl = document.getElementById('dash-rekap-head');
-    const bodyEl = document.getElementById('dash-rekap-body');
-    if (!bodyEl || !headEl) return;
-
-    const isDesaOnly = AppState.user && AppState.user.role === 'ADMIN_DESA';
-    const list = AppState.ppks || [];
-    const hasCoords = (r) => parseCoord(r.latitude) != null && parseCoord(r.longitude) != null;
-    const tally = (rows) => ({
-      anak: rows.filter((r) => r.kelompokPpks === 'Kelompok Anak').length,
-      lansia: rows.filter((r) => r.kelompokPpks === 'Kelompok Lanjut Usia & Disabilitas').length,
-      ketunaan: rows.filter((r) => r.kelompokPpks === 'Kelompok Ketunaan Sosial & Penyimpangan Perilaku').length,
-      rentan: rows.filter((r) => r.kelompokPpks === 'Kelompok Kerentanan Sosial, Keluarga & Bencana').length,
-      total: rows.length,
-      mapped: rows.filter(hasCoords).length
-    });
-
-    const sumTotals = { anak: 0, lansia: 0, ketunaan: 0, rentan: 0, total: 0, mapped: 0 };
-    const addToSum = (t) => {
-      sumTotals.anak += t.anak;
-      sumTotals.lansia += t.lansia;
-      sumTotals.ketunaan += t.ketunaan;
-      sumTotals.rentan += t.rentan;
-      sumTotals.total += t.total;
-      sumTotals.mapped += t.mapped;
-    };
-
-    const renderRow = (no, label, t, isTotal = false) => `
-      <tr class="${isTotal ? 'rekap-total-row' : ''}">
-        <td class="tabular-nums">${isTotal ? '<i data-lucide="layers" style="width:13px;height:13px;"></i>' : no}</td>
-        <td><strong>${escapeHtml(label)}</strong></td>
-        <td class="tabular-nums" style="text-align:right;">${t.anak.toLocaleString('id-ID')}</td>
-        <td class="tabular-nums" style="text-align:right;">${t.lansia.toLocaleString('id-ID')}</td>
-        <td class="tabular-nums" style="text-align:right;">${t.ketunaan.toLocaleString('id-ID')}</td>
-        <td class="tabular-nums" style="text-align:right;">${t.rentan.toLocaleString('id-ID')}</td>
-        <td class="tabular-nums" style="text-align:right;"><strong>${t.total.toLocaleString('id-ID')}</strong></td>
-        <td class="tabular-nums" style="text-align:right;">${t.mapped.toLocaleString('id-ID')}</td>
-      </tr>
-    `;
-
-    if (isDesaOnly) {
-      const desaName = AppState.user.desaBinaan || 'Desa Binaan';
-      if (titleEl) titleEl.textContent = `Rekap Jumlah Data PPKS Desa ${desaName}`;
-      if (subEl) subEl.textContent = 'Distribusi data PPKS per RT dan total wilayah desa';
-      headEl.innerHTML = `
-        <tr>
-          <th>No</th>
-          <th>RT / Wilayah</th>
-          <th style="text-align:right;">Anak</th>
-          <th style="text-align:right;">Lansia &amp; Dis.</th>
-          <th style="text-align:right;">Ketunaan</th>
-          <th style="text-align:right;">Rentan</th>
-          <th style="text-align:right;">Total</th>
-          <th style="text-align:right;">Terpetakan</th>
-        </tr>
-      `;
-
-      const byRt = new Map();
-      list.forEach((r) => {
-        const rtKey = String(r.rt || 'Lainnya').trim() || 'Lainnya';
-        if (!byRt.has(rtKey)) byRt.set(rtKey, []);
-        byRt.get(rtKey).push(r);
-      });
-      const rtKeys = Array.from(byRt.keys()).sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
-      const rowsHtml = rtKeys.map((rtKey, idx) => {
-        const t = tally(byRt.get(rtKey));
-        addToSum(t);
-        const label = rtKey === 'Lainnya' ? 'RT Belum Diisi' : `RT ${rtKey}`;
-        return renderRow(idx + 1, label, t);
-      }).join('');
-
-      const emptyNotice = rtKeys.length
-        ? ''
-        : `<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:18px;">Belum ada data PPKS untuk Desa ${escapeHtml(desaName)}.</td></tr>`;
-
-      bodyEl.innerHTML = rowsHtml + emptyNotice + renderRow('', `Total Desa ${desaName}`, sumTotals, true);
-      if (badgeEl) badgeEl.textContent = `Desa ${desaName} • ${sumTotals.total.toLocaleString('id-ID')} PPKS (${sumTotals.mapped.toLocaleString('id-ID')} GPS)`;
-      refreshIcons();
-      return;
-    }
-
-    if (titleEl) titleEl.textContent = 'Rekap Jumlah Data PPKS Per Desa & Kecamatan';
-    if (subEl) subEl.textContent = 'Ringkasan jumlah warga PPKS per 15 desa dan total se-Kecamatan Mataraman';
-    headEl.innerHTML = `
-      <tr>
-        <th>No</th>
-        <th>Desa</th>
-        <th style="text-align:right;">Anak</th>
-        <th style="text-align:right;">Lansia &amp; Dis.</th>
-        <th style="text-align:right;">Ketunaan</th>
-        <th style="text-align:right;">Rentan</th>
-        <th style="text-align:right;">Total</th>
-        <th style="text-align:right;">Terpetakan</th>
-      </tr>
-    `;
-
-    const desaNames = AppState.desa.map((d) => String(d.Nama_Desa || '').trim()).filter(Boolean);
-    const knownSet = new Set(desaNames.map((n) => n.toLowerCase()));
-    list.forEach((r) => {
-      const dn = String(r.desa || '').trim();
-      if (dn && !knownSet.has(dn.toLowerCase())) {
-        knownSet.add(dn.toLowerCase());
-        desaNames.push(dn);
-      }
-    });
-
-    const rowsHtml = desaNames.map((desaName, idx) => {
-      const subset = list.filter((r) => String(r.desa || '').trim().toLowerCase() === desaName.toLowerCase());
-      const t = tally(subset);
-      addToSum(t);
-      return renderRow(idx + 1, desaName, t);
-    }).join('');
-
-    bodyEl.innerHTML = rowsHtml + renderRow('', `Total Kecamatan Mataraman (${desaNames.length} Desa)`, sumTotals, true);
-    if (badgeEl) badgeEl.textContent = `Kec. Mataraman (${desaNames.length} Desa) • ${sumTotals.total.toLocaleString('id-ID')} PPKS`;
-    refreshIcons();
   }
 
   function renderCharts() {
@@ -1237,7 +1111,7 @@
   }
 
   function getUserOwnCoords() {
-    if (!AppState.user) return null;
+    if (!AppState.user || AppState.user.role === 'ADMIN_DESA') return null;
     const uLat = parseCoord(AppState.user.latAkun);
     const uLng = parseCoord(AppState.user.lngAkun);
     if (uLat != null && uLng != null && (uLat !== 0 || uLng !== 0)) {
@@ -1248,15 +1122,13 @@
 
   function getDefaultMapCenter() {
     const isDesaOnly = AppState.user && AppState.user.role === 'ADMIN_DESA';
+    if (isDesaOnly) {
+      const [dLat, dLng] = resolveDesaCoords(AppState.user.desaBinaan);
+      return [dLat, dLng, 14];
+    }
     const own = getUserOwnCoords();
     if (own) {
-      return [own[0], own[1], isDesaOnly ? 14 : 13];
-    }
-    if (isDesaOnly) {
-      const myDesaObj = AppState.desa.find((d) => d.Nama_Desa === AppState.user.desaBinaan);
-      if (myDesaObj) {
-        return [parseCoord(myDesaObj.Lat_Pusat) || KANTOR_KEC_COORDS.lat, parseCoord(myDesaObj.Lng_Pusat) || KANTOR_KEC_COORDS.lng, 14];
-      }
+      return [own[0], own[1], 13];
     }
     const [kLat, kLng] = getKecamatanCenterCoords();
     return [kLat, kLng, 13];
@@ -1305,41 +1177,54 @@
     });
   }
 
-  function getRoleAnchorMeta() {
+  function getRoleAnchorMeta(selectedDesaName = '') {
     const isDesaOnly = AppState.user && AppState.user.role === 'ADMIN_DESA';
-    const own = getUserOwnCoords();
-    if (isDesaOnly) {
-      const myDesaName = AppState.user.desaBinaan || '';
-      const [dLat, dLng] = own || resolveDesaCoords(myDesaName);
+    const activeDesa = isDesaOnly
+      ? String(AppState.user.desaBinaan || '').trim()
+      : String(selectedDesaName || '').trim();
+
+    if (activeDesa) {
+      const [dLat, dLng] = resolveDesaCoords(activeDesa);
       return {
         lat: dLat,
         lng: dLng,
         zoom: 14,
-        badge: 'Pusat Wilayah Desa',
-        title: `Pusat Desa ${myDesaName}`,
+        badge: 'Kantor Desa',
+        title: `Kantor Desa ${activeDesa}`,
+        shortLabel: `Kantor Desa ${activeDesa}`,
         subtitle: 'Kecamatan Mataraman, Kabupaten Banjar',
-        routeLabel: `Rute ke Desa ${myDesaName}`
+        routeLabel: `Rute ke Kantor Desa ${activeDesa}`
       };
     }
-    const [kLat, kLng] = own || getKecamatanCenterCoords();
+
+    const [kLat, kLng] = getUserOwnCoords() || getKecamatanCenterCoords();
     return {
       lat: kLat,
       lng: kLng,
       zoom: 13,
       badge: AppState.user && AppState.user.role === 'TAMU' ? 'Mode Tamu • Wilayah Kecamatan' : 'Pusat Pemerintahan',
       title: 'Kantor Kecamatan Mataraman',
+      shortLabel: 'Kantor Kec. Mataraman',
       subtitle: 'Kabupaten Banjar, Kalimantan Selatan',
       routeLabel: 'Rute ke Kantor Kecamatan'
     };
   }
 
-  function createRoleAnchorMarker(targetMap) {
-    const meta = getRoleAnchorMeta();
+  function updatePetaAnchorLegend(selectedDesaName = '') {
+    const legendAnchor = document.getElementById('peta-legend-anchor');
+    if (!legendAnchor) return;
+    const meta = getRoleAnchorMeta(selectedDesaName);
+    legendAnchor.innerHTML = `<i class="legend-dot" style="background:#DC2626;"></i>${escapeHtml(meta.shortLabel)}`;
+  }
+
+  function createRoleAnchorMarker(targetMap, selectedDesaName = '') {
+    const meta = getRoleAnchorMeta(selectedDesaName);
     const anchorIcon = L.divIcon({
       className: 'navisos-pin-marker',
       iconSize: [34, 44],
       iconAnchor: [17, 43],
       popupAnchor: [0, -38],
+      tooltipAnchor: [0, 2],
       html: `
         <svg width="34" height="44" viewBox="0 0 24 32" xmlns="http://www.w3.org/2000/svg">
           <path d="M12 1.5C6.75 1.5 2.5 5.75 2.5 11c0 6.9 8.2 16.5 9.1 17.6a.55.55 0 0 0 .8 0C13.3 27.5 21.5 17.9 21.5 11c0-5.25-4.25-9.5-9.5-9.5z" fill="#DC2626" stroke="#FFFFFF" stroke-width="2"/>
@@ -1352,6 +1237,14 @@
       icon: anchorIcon,
       zIndexOffset: 900
     }).addTo(targetMap);
+
+    marker.bindTooltip(escapeHtml(meta.shortLabel), {
+      permanent: true,
+      direction: 'bottom',
+      offset: [0, 4],
+      className: 'kantor-pin-label',
+      interactive: false
+    });
 
     marker.bindPopup(`
       <div style="display:flex;flex-direction:column;gap:6px;min-width:230px;">
@@ -1366,6 +1259,18 @@
       </div>
     `, { maxWidth: 280 });
     return marker;
+  }
+
+  function updateMainAnchorMarker(selectedDesaName = '', openPopup = false) {
+    updatePetaAnchorLegend(selectedDesaName);
+    if (!mainMap) return;
+    if (mainAnchorMarker) {
+      mainMap.removeLayer(mainAnchorMarker);
+    }
+    mainAnchorMarker = createRoleAnchorMarker(mainMap, selectedDesaName);
+    if (openPopup && mainAnchorMarker) {
+      mainAnchorMarker.openPopup();
+    }
   }
 
   function createPinIcon(kelompok) {
@@ -1486,13 +1391,10 @@
       mainMap.addLayer(mainCluster);
     }
 
-    if (mainAnchorMarker) {
-      mainMap.removeLayer(mainAnchorMarker);
-    }
-    mainAnchorMarker = createRoleAnchorMarker(mainMap);
+    const selectedDesa = document.getElementById('map-select-desa')?.value || '';
+    updateMainAnchorMarker(selectedDesa);
 
     mainMap.invalidateSize(false);
-    const selectedDesa = document.getElementById('map-select-desa').value;
     if (selectedDesa && (!AppState.user || AppState.user.role !== 'ADMIN_DESA')) {
       flyMapToDesa(selectedDesa);
     } else {
@@ -1583,14 +1485,14 @@
           mapObj.setView([dLat, dLng], dZoom, { animate: true });
         }
       } else {
-        const selDesa = document.getElementById('map-select-desa')?.value;
+        const selDesa = document.getElementById('map-select-desa')?.value || '';
+        updateMainAnchorMarker(selDesa, true);
         if (selDesa && (!AppState.user || AppState.user.role !== 'ADMIN_DESA')) {
           const [dLat, dLng] = resolveDesaCoords(selDesa);
           mapObj.setView([dLat, dLng], 14, { animate: true });
         } else {
           const [aLat, aLng, aZoom] = getDefaultMapCenter();
           mapObj.setView([aLat, aLng], aZoom, { animate: true });
-          if (mainAnchorMarker) mainAnchorMarker.openPopup();
         }
       }
     } else if (ctrl === 'zoom-in') {
@@ -2379,6 +2281,21 @@
   // ==========================================================================
   // MASTER REFERENSI, LOG AKTIVITAS & PENGATURAN
   // ==========================================================================
+  function navigateToDesaOnMap(desaName) {
+    const targetDesa = String(desaName || '').trim();
+    if (!targetDesa) return;
+    const sel = document.getElementById('map-select-desa');
+    if (sel && (!AppState.user || AppState.user.role !== 'ADMIN_DESA')) {
+      sel.value = targetDesa;
+    }
+    navigateTo('peta');
+    setTimeout(() => {
+      updateMainAnchorMarker(targetDesa, true);
+      flyMapToDesa(targetDesa);
+      renderMainMapMarkers();
+    }, 240);
+  }
+
   function renderMasterTable() {
     const tab = AppState.masterTab;
     const q = (document.getElementById('master-search').value || '').trim().toLowerCase();
@@ -2390,18 +2307,33 @@
     document.getElementById('master-count-ppks').textContent = `${AppState.referensi.filter((r) => r.Tipe === 'PPKS').length} Jenis PPKS`;
 
     if (tab === 'DESA') {
-      head.innerHTML = `<tr><th>Kode Desa</th><th>Nama Desa</th><th>Lat Pusat</th><th>Lng Pusat</th><th>Status</th>${isKecamatan ? '<th style="text-align:right;">Aksi</th>' : ''}</tr>`;
+      head.innerHTML = `<tr><th>Kode Desa</th><th>Nama Desa</th><th>Titik Koordinat Kantor Desa (Klik ke Peta)</th><th>Status</th>${isKecamatan ? '<th style="text-align:right;">Aksi</th>' : ''}</tr>`;
       const rows = AppState.desa.filter((d) => `${d.Kode_Desa} ${d.Nama_Desa}`.toLowerCase().includes(q));
-      body.innerHTML = rows.map((d) => `
+      body.innerHTML = rows.map((d) => {
+        const latNum = parseCoord(d.Lat_Pusat);
+        const lngNum = parseCoord(d.Lng_Pusat);
+        const coordLabel = (latNum != null && lngNum != null)
+          ? `${latNum.toFixed(6)}, ${lngNum.toFixed(6)}`
+          : 'Belum diatur';
+        return `
         <tr>
           <td><strong style="color:var(--primary);">${escapeHtml(d.Kode_Desa)}</strong></td>
-          <td>${escapeHtml(d.Nama_Desa)}</td>
-          <td class="tabular-nums">${escapeHtml(d.Lat_Pusat)}</td>
-          <td class="tabular-nums">${escapeHtml(d.Lng_Pusat)}</td>
+          <td><strong>${escapeHtml(d.Nama_Desa)}</strong></td>
+          <td>
+            <button type="button" class="btn btn-soft btn-sm" data-goto-desa-map="${escapeHtml(d.Nama_Desa)}" title="Buka Kantor Desa ${escapeHtml(d.Nama_Desa)} di Peta Sebaran" style="gap:6px;">
+              <i data-lucide="building-2" style="width:14px;height:14px;"></i>
+              <span class="tabular-nums">${escapeHtml(coordLabel)}</span>
+              <span style="font-weight:700;">&bull; Peta Sebaran</span>
+            </button>
+          </td>
           <td><span class="badge ${d.Status_Aktif === 'AKTIF' ? 'badge-mint' : 'badge-danger'}">${escapeHtml(d.Status_Aktif || 'AKTIF')}</span></td>
           ${isKecamatan ? `<td style="text-align:right;"><button type="button" class="btn-action-icon btn-action-edit" data-edit-desa="${escapeHtml(d.Kode_Desa)}" aria-label="Edit Desa ${escapeHtml(d.Nama_Desa)}"><i data-lucide="pencil" style="width:15px;height:15px;"></i></button></td>` : ''}
         </tr>
-      `).join('');
+      `;
+      }).join('');
+      body.querySelectorAll('[data-goto-desa-map]').forEach((b) => {
+        b.addEventListener('click', () => navigateToDesaOnMap(b.getAttribute('data-goto-desa-map')));
+      });
       body.querySelectorAll('[data-edit-desa]').forEach((b) => {
         b.addEventListener('click', () => {
           const item = AppState.desa.find((x) => String(x.Kode_Desa) === b.getAttribute('data-edit-desa'));
@@ -2434,15 +2366,17 @@
   function openMasterModal(item = null) {
     const kind = AppState.masterTab;
     document.getElementById('mst-kind').value = kind;
-    document.getElementById('master-modal-title').textContent = item ? `Edit ${kind}` : `Tambah ${kind}`;
+    document.getElementById('master-modal-title').textContent = item
+      ? (kind === 'DESA' ? `Edit Kantor Desa — ${item.Nama_Desa}` : `Edit ${kind}`)
+      : `Tambah ${kind}`;
     document.getElementById('wrap-mst-coords').classList.toggle('hidden', kind !== 'DESA');
     document.getElementById('wrap-mst-kelompok').classList.toggle('hidden', kind === 'DESA');
 
     if (kind === 'DESA') {
       document.getElementById('mst-kode').value = item ? item.Kode_Desa : '';
       document.getElementById('mst-nama').value = item ? item.Nama_Desa : '';
-      document.getElementById('mst-lat').value = item ? item.Lat_Pusat : '-3.32190';
-      document.getElementById('mst-lng').value = item ? item.Lng_Pusat : '114.98765';
+      document.getElementById('mst-lat').value = item ? item.Lat_Pusat : String(KANTOR_KEC_COORDS.lat);
+      document.getElementById('mst-lng').value = item ? item.Lng_Pusat : String(KANTOR_KEC_COORDS.lng);
       document.getElementById('mst-status').value = item ? (item.Status_Aktif || 'AKTIF') : 'AKTIF';
     } else {
       document.getElementById('mst-kode').value = item ? item.Kode_Ref : '';
@@ -2525,11 +2459,14 @@
 
     document.getElementById('users-table-body').innerHTML = AppState.users.map((u) => {
       const roleCls = u.role === 'ADMIN_KECAMATAN' ? 'badge-violet' : (u.role === 'TAMU' ? 'badge-mint' : 'badge-neutral');
-      const uLat = parseCoord(u.latAkun);
-      const uLng = parseCoord(u.lngAkun);
-      const coordHtml = (uLat != null && uLng != null)
-        ? `<span class="tabular-nums" style="font-size:12px;">${uLat.toFixed(6)}, ${uLng.toFixed(6)}</span>`
-        : `<span style="font-size:12px;color:var(--text-muted);">Belum diatur</span>`;
+      let coordHtml = '<span style="font-size:12px;color:var(--text-muted);">Ikut Master Desa</span>';
+      if (u.role !== 'ADMIN_DESA') {
+        const uLat = parseCoord(u.latAkun);
+        const uLng = parseCoord(u.lngAkun);
+        coordHtml = (uLat != null && uLng != null)
+          ? `<span class="tabular-nums" style="font-size:12px;">${uLat.toFixed(6)}, ${uLng.toFixed(6)}</span>`
+          : `<span style="font-size:12px;color:var(--text-muted);">Kantor Kecamatan</span>`;
+      }
       return `
       <tr>
         <td><strong style="color:var(--primary);">${escapeHtml(u.userId)}</strong></td>
@@ -2581,17 +2518,8 @@
     }
   }
 
-  function resolveDefaultUserCoords(role, desaBinaan) {
-    if (role === 'ADMIN_DESA' && desaBinaan) {
-      return resolveDesaCoords(desaBinaan);
-    }
-    return getKecamatanCenterCoords();
-  }
-
   function fillDefaultUserModalCoords() {
-    const curRole = document.getElementById('usr-role').value;
-    const curDesa = document.getElementById('usr-desa').value;
-    const [dLat, dLng] = resolveDefaultUserCoords(curRole, curDesa);
+    const [dLat, dLng] = getKecamatanCenterCoords();
     document.getElementById('usr-lat').value = Number(dLat).toFixed(6);
     document.getElementById('usr-lng').value = Number(dLng).toFixed(6);
   }
@@ -2608,14 +2536,20 @@
     document.getElementById('usr-pwd-hint').textContent = usr ? '(kosongkan jika tidak mengubah)' : '(wajib untuk akun baru)';
     const curRole = document.getElementById('usr-role').value;
     document.getElementById('wrap-usr-desa').classList.toggle('hidden', curRole === 'ADMIN_KECAMATAN' || curRole === 'TAMU');
+    document.getElementById('wrap-usr-coords').classList.toggle('hidden', curRole === 'ADMIN_DESA');
 
-    const uLat = usr ? parseCoord(usr.latAkun) : null;
-    const uLng = usr ? parseCoord(usr.lngAkun) : null;
-    if (uLat != null && uLng != null) {
-      document.getElementById('usr-lat').value = uLat.toFixed(6);
-      document.getElementById('usr-lng').value = uLng.toFixed(6);
+    if (curRole !== 'ADMIN_DESA') {
+      const uLat = usr ? parseCoord(usr.latAkun) : null;
+      const uLng = usr ? parseCoord(usr.lngAkun) : null;
+      if (uLat != null && uLng != null) {
+        document.getElementById('usr-lat').value = uLat.toFixed(6);
+        document.getElementById('usr-lng').value = uLng.toFixed(6);
+      } else {
+        fillDefaultUserModalCoords();
+      }
     } else {
-      fillDefaultUserModalCoords();
+      document.getElementById('usr-lat').value = '';
+      document.getElementById('usr-lng').value = '';
     }
     openModal('modal-user');
   }
@@ -2624,15 +2558,20 @@
     e.preventDefault();
     const role = document.getElementById('usr-role').value;
     const desaBinaan = document.getElementById('usr-desa').value;
-    const rawLat = document.getElementById('usr-lat').value.trim();
-    const rawLng = document.getElementById('usr-lng').value.trim();
-    const [defLat, defLng] = resolveDefaultUserCoords(role, desaBinaan);
-    const parsedLat = rawLat ? parseCoord(rawLat) : defLat;
-    const parsedLng = rawLng ? parseCoord(rawLng) : defLng;
+    let parsedLat = '';
+    let parsedLng = '';
 
-    if (parsedLat == null || parsedLng == null) {
-      showToast('Format Latitude / Longitude akun tidak valid.', 'warning');
-      return;
+    if (role !== 'ADMIN_DESA') {
+      const rawLat = document.getElementById('usr-lat').value.trim();
+      const rawLng = document.getElementById('usr-lng').value.trim();
+      const [defLat, defLng] = getKecamatanCenterCoords();
+      parsedLat = rawLat ? parseCoord(rawLat) : defLat;
+      parsedLng = rawLng ? parseCoord(rawLng) : defLng;
+
+      if (parsedLat == null || parsedLng == null) {
+        showToast('Format Latitude / Longitude akun tidak valid.', 'warning');
+        return;
+      }
     }
 
     const payload = {
@@ -2650,7 +2589,7 @@
     try {
       const res = await apiPost('saveUser', payload);
       if (!res.success) throw new Error(res.message);
-      if (AppState.user && payload.userId && payload.userId === AppState.user.userId) {
+      if (AppState.user && payload.userId && payload.userId === AppState.user.userId && role !== 'ADMIN_DESA') {
         AppState.user.latAkun = parsedLat;
         AppState.user.lngAkun = parsedLng;
       }
