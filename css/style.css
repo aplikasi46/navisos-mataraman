@@ -1100,12 +1100,6 @@ html[data-theme="dark"] .topbar {
   border: 1px solid var(--border-subtle);
 }
 
-#dashboard-preview-map {
-  width: 100%;
-  height: 100%;
-  z-index: 1;
-}
-
 .map-overlay-stat {
   position: absolute;
   bottom: 14px;
@@ -2457,4 +2451,71 @@ html[data-theme="dark"] .btn-rute-maps:hover {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ============================================================================
+   Peta Sebaran Citizen Pin Labels & Dashboard Rekap Table
+   ============================================================================ */
+.leaflet-tooltip.ppks-pin-label {
+  background: rgba(255, 255, 255, 0.92);
+  color: #1E1B4B;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+  pointer-events: none;
+  margin-top: 0;
+}
+
+.leaflet-tooltip.ppks-pin-label::before {
+  display: none;
+}
+
+[data-theme="dark"] .leaflet-tooltip.ppks-pin-label {
+  background: rgba(22, 21, 36, 0.92);
+  color: #F3F2FF;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.rekap-scroll-wrap {
+  max-height: 330px;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.rekap-table th,
+.rekap-table td {
+  padding: 8px 10px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.rekap-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-subtle);
+}
+
+.rekap-total-row td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+  font-weight: 700;
+  border-top: 2px solid var(--primary);
+}
+
+[data-theme="dark"] .rekap-total-row td {
+  background: #272252;
+  color: #E0DCFF;
 }
