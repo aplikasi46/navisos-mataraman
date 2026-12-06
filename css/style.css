@@ -2323,6 +2323,7 @@ html[data-theme="dark"] .btn-rute-maps:hover {
   align-items: center;
   justify-content: center;
   padding: 16px;
+  overflow-y: auto;
 }
 
 .modal-backdrop.open {
@@ -2333,6 +2334,7 @@ html[data-theme="dark"] .btn-rute-maps:hover {
   width: 100%;
   max-width: 640px;
   max-height: 90vh;
+  max-height: 90dvh;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
@@ -2341,6 +2343,14 @@ html[data-theme="dark"] .btn-rute-maps:hover {
   flex-direction: column;
   overflow: hidden;
   animation: fadeSlideUp 0.18s ease;
+}
+
+.modal-panel > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .modal-panel.modal-lg { max-width: 860px; }
@@ -2353,12 +2363,15 @@ html[data-theme="dark"] .btn-rute-maps:hover {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-shrink: 0;
 }
 
 .modal-body {
   padding: 20px;
   overflow-y: auto;
-  flex: 1;
+  -webkit-overflow-scrolling: touch;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .modal-footer {
@@ -2368,6 +2381,7 @@ html[data-theme="dark"] .btn-rute-maps:hover {
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .toast-container {

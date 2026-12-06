@@ -135,15 +135,23 @@
     }
 
     if (isGasConfigured()) {
-      try {
-        const res = await apiGet('getPublicConfig');
-        if (res && res.success && res.config) {
-          AppState.config = { ...AppState.config, ...res.config };
-          cachePublicConfig();
-          applyBranding();
-        }
-      } catch (_) {}
+      await refreshPublicConfigQuietly();
     }
+  }
+
+  async function refreshPublicConfigQuietly() {
+    if (!isGasConfigured()) return;
+    try {
+      const res = await apiGet('getPublicConfig', { _ts: Date.now() });
+      if (res && res.success && res.config) {
+        if (res.config.LOGIN_IMAGE_URL === undefined && AppState.config.LOGIN_IMAGE_URL) {
+          res.config.LOGIN_IMAGE_URL = AppState.config.LOGIN_IMAGE_URL;
+        }
+        AppState.config = { ...AppState.config, ...res.config };
+        cachePublicConfig();
+        applyBranding();
+      }
+    } catch (_) {}
   }
 
   // ==========================================================================
@@ -632,6 +640,7 @@
     document.getElementById('view-login').classList.remove('hidden');
     document.getElementById('login-password').value = '';
     applyBranding();
+    refreshPublicConfigQuietly();
   }
 
   function applyRoleGuards() {
@@ -761,6 +770,58 @@
     refreshIcons();
   }
 
+  function extractDriveFileId(url) {
+    const s = String(url || '').trim();
+    if (!s || s.startsWith('data:')) return '';
+    let m = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (m) return m[1];
+    m = s.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+    if (m) return m[1];
+    m = s.match(/drive\.google\.com\/(?:thumbnail|uc|open)\?[^#]*\bid=([a-zA-Z0-9_-]+)/);
+    if (m) return m[1];
+    return '';
+  }
+
+  function getDriveImageCandidates(url) {
+    const s = String(url || '').trim();
+    if (!s) return [];
+    const fileId = extractDriveFileId(s);
+    if (!fileId) return [s];
+    const list = [
+      `https://lh3.googleusercontent.com/d/${fileId}=w1600`,
+      `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600`,
+      `https://drive.google.com/uc?export=view&id=${fileId}`
+    ];
+    if (!list.includes(s)) list.push(s);
+    return list;
+  }
+
+  function bindImgWithFallback(imgEl, url, onSuccess, onAllFailed) {
+    if (!imgEl) return;
+    const candidates = getDriveImageCandidates(url);
+    if (!candidates.length) {
+      imgEl.onload = null;
+      imgEl.onerror = null;
+      imgEl.removeAttribute('src');
+      if (onAllFailed) onAllFailed();
+      return;
+    }
+    let idx = 0;
+    imgEl.onload = () => {
+      if (onSuccess) onSuccess();
+    };
+    imgEl.onerror = () => {
+      idx += 1;
+      if (idx < candidates.length) {
+        imgEl.src = candidates[idx];
+      } else {
+        imgEl.onerror = null;
+        if (onAllFailed) onAllFailed();
+      }
+    };
+    imgEl.src = candidates[0];
+  }
+
   function cachePublicConfig() {
     storeSet('publicConfig', JSON.stringify({
       APP_NAME: AppState.config.APP_NAME || 'NaviSos',
@@ -782,7 +843,7 @@
     if (AppState.config.LOGO_URL) {
       ['login-logo-box', 'sidebar-logo-box'].forEach((id) => {
         const box = document.getElementById(id);
-        if (box) box.innerHTML = `<img src="${escapeHtml(AppState.config.LOGO_URL)}" alt="${escapeHtml(name)} Logo" />`;
+        if (box) box.innerHTML = `<img src="${escapeHtml(AppState.config.LOGO_URL)}" referrerpolicy="no-referrer" alt="${escapeHtml(name)} Logo" />`;
       });
     }
 
@@ -793,6 +854,13 @@
     const visualCust = document.getElementById('login-visual-custom');
     const customImg = document.getElementById('login-custom-img');
 
+    const showCustomLoginVisual = () => {
+      if (loginCard) loginCard.classList.add('has-custom-image');
+      if (visualPanel) visualPanel.classList.add('has-custom-image');
+      if (visualDef) visualDef.classList.add('hidden');
+      if (visualCust) visualCust.classList.remove('hidden');
+    };
+
     const resetToDefaultLoginVisual = () => {
       if (loginCard) loginCard.classList.remove('has-custom-image');
       if (visualPanel) visualPanel.classList.remove('has-custom-image');
@@ -801,15 +869,10 @@
     };
 
     if (loginImgUrl && customImg) {
-      customImg.onerror = resetToDefaultLoginVisual;
-      customImg.src = loginImgUrl;
-      if (loginCard) loginCard.classList.add('has-custom-image');
-      if (visualPanel) visualPanel.classList.add('has-custom-image');
-      if (visualDef) visualDef.classList.add('hidden');
-      if (visualCust) visualCust.classList.remove('hidden');
+      showCustomLoginVisual();
+      bindImgWithFallback(customImg, loginImgUrl, showCustomLoginVisual, resetToDefaultLoginVisual);
     } else {
-      if (customImg) customImg.removeAttribute('src');
-      resetToDefaultLoginVisual();
+      bindImgWithFallback(customImg, '', null, resetToDefaultLoginVisual);
     }
 
     cachePublicConfig();
@@ -2197,7 +2260,7 @@
   }
 
   function processLoginImageFile(file) {
-    compressImageFile(file, 1200, 0.85, true, (dataUrl) => {
+    compressImageFile(file, 1000, 0.82, false, (dataUrl) => {
       AppState.pendingLoginImgBase64 = dataUrl;
       updateCfgLoginImgPreview(dataUrl);
       showToast('Gambar siap disimpan. Klik Simpan Konfigurasi untuk menerapkan.', 'info');
@@ -2534,16 +2597,19 @@
     const clearBtn = document.getElementById('btn-cfg-clear-login-img');
     if (!box || !img || !empty || !clearBtn) return;
 
-    if (val) {
-      img.src = val;
-      box.classList.remove('hidden');
-      empty.classList.add('hidden');
-      clearBtn.classList.remove('hidden');
-    } else {
-      img.removeAttribute('src');
+    const showEmpty = () => {
       box.classList.add('hidden');
       empty.classList.remove('hidden');
       clearBtn.classList.add('hidden');
+    };
+
+    if (val) {
+      box.classList.remove('hidden');
+      empty.classList.add('hidden');
+      clearBtn.classList.remove('hidden');
+      bindImgWithFallback(img, val, null, showEmpty);
+    } else {
+      bindImgWithFallback(img, '', null, showEmpty);
     }
   }
 
@@ -2607,6 +2673,7 @@
   async function handleConfigSubmit(e) {
     e.preventDefault();
     const submitBtn = document.querySelector('#config-form button[type="submit"]');
+    const origBtnHtml = submitBtn ? submitBtn.innerHTML : '';
     const payload = {
       APP_NAME: document.getElementById('cfg-app-name').value.trim(),
       APP_SUBTITLE: document.getElementById('cfg-app-subtitle').value.trim(),
@@ -2616,18 +2683,24 @@
       KECAMATAN_LAT: document.getElementById('cfg-lat').value.trim(),
       KECAMATAN_LNG: document.getElementById('cfg-lng').value.trim()
     };
-    if (submitBtn) submitBtn.disabled = true;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span>Menyimpan...</span>';
+    }
     try {
       const res = await apiPost('saveConfig', payload);
       if (!res.success) throw new Error(res.message);
+
+      const serverDidNotProcessImg = Boolean(payload.LOGIN_IMAGE_BASE64) && (!res.config || !res.config.LOGIN_IMAGE_URL);
       const savedCfg = res.config || {
         APP_NAME: payload.APP_NAME,
         APP_SUBTITLE: payload.APP_SUBTITLE,
         LOGO_URL: payload.LOGO_URL,
-        LOGIN_IMAGE_URL: payload.LOGIN_IMAGE_URL,
+        LOGIN_IMAGE_URL: serverDidNotProcessImg ? payload.LOGIN_IMAGE_BASE64 : payload.LOGIN_IMAGE_URL,
         KECAMATAN_LAT: payload.KECAMATAN_LAT,
         KECAMATAN_LNG: payload.KECAMATAN_LNG
       };
+
       AppState.config = { ...AppState.config, ...savedCfg };
       AppState.pendingLoginImgBase64 = '';
       storeSet('bootstrap', JSON.stringify({
@@ -2636,11 +2709,20 @@
       }));
       applyBranding();
       renderSettingsView();
-      showToast(res.message, 'success');
+
+      if (serverDidNotProcessImg) {
+        showToast('Gambar tampil di browser ini, namun backend GAS belum versi baru. Deploy New Version Kode.gs agar tampil di semua perangkat.', 'warning');
+      } else {
+        showToast(res.message, 'success');
+      }
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
-      if (submitBtn) submitBtn.disabled = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = origBtnHtml;
+        refreshIcons();
+      }
     }
   }
 
