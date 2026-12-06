@@ -63,6 +63,7 @@
     },
     pendingPhotoBase64: '',
     pendingPhotoRemoved: false,
+    pendingLoginImgBase64: '',
     pendingPdfDoc: null,
     pendingPdfName: 'Laporan_NaviSos.pdf',
     confirmCallback: null
@@ -105,6 +106,14 @@
   }
 
   async function restoreSessionOrLoadPublic() {
+    const cachedPublic = storeGet('publicConfig');
+    if (cachedPublic) {
+      try {
+        AppState.config = { ...AppState.config, ...JSON.parse(cachedPublic) };
+        applyBranding();
+      } catch (_) {}
+    }
+
     const savedToken = storeGet('token');
     const savedBundle = storeGet('bootstrap');
 
@@ -130,6 +139,7 @@
         const res = await apiGet('getPublicConfig');
         if (res && res.success && res.config) {
           AppState.config = { ...AppState.config, ...res.config };
+          cachePublicConfig();
           applyBranding();
         }
       } catch (_) {}
@@ -447,6 +457,23 @@
 
     // Pengaturan (Admin Kecamatan Only)
     document.getElementById('config-form').addEventListener('submit', handleConfigSubmit);
+    document.getElementById('btn-cfg-pick-login-img').addEventListener('click', () => {
+      document.getElementById('cfg-login-img-file').click();
+    });
+    document.getElementById('cfg-login-img-file').addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) processLoginImageFile(e.target.files[0]);
+    });
+    document.getElementById('btn-cfg-clear-login-img').addEventListener('click', () => {
+      AppState.pendingLoginImgBase64 = '';
+      document.getElementById('cfg-login-img-file').value = '';
+      document.getElementById('cfg-login-img-url').value = '';
+      updateCfgLoginImgPreview('');
+      showToast('Gambar dikembalikan ke default. Klik Simpan Konfigurasi untuk menerapkan.', 'info');
+    });
+    document.getElementById('cfg-login-img-url').addEventListener('input', (e) => {
+      AppState.pendingLoginImgBase64 = '';
+      updateCfgLoginImgPreview(e.target.value.trim());
+    });
     document.getElementById('btn-add-user').addEventListener('click', () => openUserModal());
     document.getElementById('usr-role').addEventListener('change', (e) => {
       const roleVal = e.target.value;
@@ -604,6 +631,7 @@
     document.getElementById('view-app').classList.add('hidden');
     document.getElementById('view-login').classList.remove('hidden');
     document.getElementById('login-password').value = '';
+    applyBranding();
   }
 
   function applyRoleGuards() {
@@ -733,6 +761,15 @@
     refreshIcons();
   }
 
+  function cachePublicConfig() {
+    storeSet('publicConfig', JSON.stringify({
+      APP_NAME: AppState.config.APP_NAME || 'NaviSos',
+      APP_SUBTITLE: AppState.config.APP_SUBTITLE || 'Navigasi Sosial Kecamatan Mataraman',
+      LOGO_URL: AppState.config.LOGO_URL || '',
+      LOGIN_IMAGE_URL: AppState.config.LOGIN_IMAGE_URL || ''
+    }));
+  }
+
   function applyBranding() {
     const name = AppState.config.APP_NAME || 'NaviSos';
     const sub = AppState.config.APP_SUBTITLE || 'Navigasi Sosial Kecamatan Mataraman';
@@ -748,6 +785,34 @@
         if (box) box.innerHTML = `<img src="${escapeHtml(AppState.config.LOGO_URL)}" alt="${escapeHtml(name)} Logo" />`;
       });
     }
+
+    const loginImgUrl = String(AppState.config.LOGIN_IMAGE_URL || '').trim();
+    const loginCard = document.querySelector('#view-login .login-card');
+    const visualPanel = document.getElementById('login-visual-panel');
+    const visualDef = document.getElementById('login-visual-default');
+    const visualCust = document.getElementById('login-visual-custom');
+    const customImg = document.getElementById('login-custom-img');
+
+    const resetToDefaultLoginVisual = () => {
+      if (loginCard) loginCard.classList.remove('has-custom-image');
+      if (visualPanel) visualPanel.classList.remove('has-custom-image');
+      if (visualDef) visualDef.classList.remove('hidden');
+      if (visualCust) visualCust.classList.add('hidden');
+    };
+
+    if (loginImgUrl && customImg) {
+      customImg.onerror = resetToDefaultLoginVisual;
+      customImg.src = loginImgUrl;
+      if (loginCard) loginCard.classList.add('has-custom-image');
+      if (visualPanel) visualPanel.classList.add('has-custom-image');
+      if (visualDef) visualDef.classList.add('hidden');
+      if (visualCust) visualCust.classList.remove('hidden');
+    } else {
+      if (customImg) customImg.removeAttribute('src');
+      resetToDefaultLoginVisual();
+    }
+
+    cachePublicConfig();
   }
 
   function getActiveRefs(tipe) {
@@ -2094,16 +2159,15 @@
     navigateTo('input');
   }
 
-  function processPhotoFile(file) {
-    if (!file.type.startsWith('image/')) {
-      showToast('Mohon unggah file gambar (JPG/PNG).', 'warning');
+  function compressImageFile(file, maxW, quality, keepPng, onDone) {
+    if (!file || !file.type || !file.type.startsWith('image/')) {
+      showToast('Mohon unggah file gambar (JPG/PNG/WebP).', 'warning');
       return;
     }
     const reader = new FileReader();
     reader.onload = (ev) => {
       const img = new Image();
       img.onload = () => {
-        const maxW = 800;
         const scale = img.width > maxW ? maxW / img.width : 1;
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width * scale);
@@ -2111,17 +2175,33 @@
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
-        AppState.pendingPhotoBase64 = dataUrl;
-        AppState.pendingPhotoRemoved = false;
-
-        document.getElementById('photo-preview-img').src = dataUrl;
-        document.getElementById('photo-dropzone').classList.add('hidden');
-        document.getElementById('photo-preview-box').classList.remove('hidden');
+        const usePng = keepPng && file.type === 'image/png';
+        const dataUrl = usePng
+          ? canvas.toDataURL('image/png')
+          : canvas.toDataURL('image/jpeg', quality);
+        onDone(dataUrl);
       };
       img.src = ev.target.result;
     };
     reader.readAsDataURL(file);
+  }
+
+  function processPhotoFile(file) {
+    compressImageFile(file, 800, 0.75, false, (dataUrl) => {
+      AppState.pendingPhotoBase64 = dataUrl;
+      AppState.pendingPhotoRemoved = false;
+      document.getElementById('photo-preview-img').src = dataUrl;
+      document.getElementById('photo-dropzone').classList.add('hidden');
+      document.getElementById('photo-preview-box').classList.remove('hidden');
+    });
+  }
+
+  function processLoginImageFile(file) {
+    compressImageFile(file, 1200, 0.85, true, (dataUrl) => {
+      AppState.pendingLoginImgBase64 = dataUrl;
+      updateCfgLoginImgPreview(dataUrl);
+      showToast('Gambar siap disimpan. Klik Simpan Konfigurasi untuk menerapkan.', 'info');
+    });
   }
 
   function clearPhotoPreview() {
@@ -2446,12 +2526,38 @@
     `).join('');
   }
 
+  function updateCfgLoginImgPreview(src) {
+    const val = String(src || '').trim();
+    const box = document.getElementById('cfg-login-img-preview-box');
+    const img = document.getElementById('cfg-login-img-preview');
+    const empty = document.getElementById('cfg-login-img-empty');
+    const clearBtn = document.getElementById('btn-cfg-clear-login-img');
+    if (!box || !img || !empty || !clearBtn) return;
+
+    if (val) {
+      img.src = val;
+      box.classList.remove('hidden');
+      empty.classList.add('hidden');
+      clearBtn.classList.remove('hidden');
+    } else {
+      img.removeAttribute('src');
+      box.classList.add('hidden');
+      empty.classList.remove('hidden');
+      clearBtn.classList.add('hidden');
+    }
+  }
+
   function renderSettingsView() {
     document.getElementById('cfg-app-name').value = AppState.config.APP_NAME || 'NaviSos';
     document.getElementById('cfg-app-subtitle').value = AppState.config.APP_SUBTITLE || '';
     document.getElementById('cfg-logo-url').value = AppState.config.LOGO_URL || '';
-    document.getElementById('cfg-lat').value = AppState.config.KECAMATAN_LAT || '-3.32190';
-    document.getElementById('cfg-lng').value = AppState.config.KECAMATAN_LNG || '114.98765';
+    document.getElementById('cfg-login-img-url').value = AppState.config.LOGIN_IMAGE_URL || '';
+    AppState.pendingLoginImgBase64 = '';
+    const fileInput = document.getElementById('cfg-login-img-file');
+    if (fileInput) fileInput.value = '';
+    updateCfgLoginImgPreview(AppState.config.LOGIN_IMAGE_URL || '');
+    document.getElementById('cfg-lat').value = AppState.config.KECAMATAN_LAT || String(KANTOR_KEC_COORDS.lat);
+    document.getElementById('cfg-lng').value = AppState.config.KECAMATAN_LNG || String(KANTOR_KEC_COORDS.lng);
 
     document.getElementById('cfg-ss-id').textContent = AppState.config.SPREADSHEET_ID || '-';
     document.getElementById('cfg-folder-id').textContent = AppState.config.ROOT_FOLDER_ID || '-';
@@ -2500,21 +2606,41 @@
 
   async function handleConfigSubmit(e) {
     e.preventDefault();
+    const submitBtn = document.querySelector('#config-form button[type="submit"]');
     const payload = {
       APP_NAME: document.getElementById('cfg-app-name').value.trim(),
       APP_SUBTITLE: document.getElementById('cfg-app-subtitle').value.trim(),
       LOGO_URL: document.getElementById('cfg-logo-url').value.trim(),
+      LOGIN_IMAGE_URL: document.getElementById('cfg-login-img-url').value.trim(),
+      LOGIN_IMAGE_BASE64: AppState.pendingLoginImgBase64 || '',
       KECAMATAN_LAT: document.getElementById('cfg-lat').value.trim(),
       KECAMATAN_LNG: document.getElementById('cfg-lng').value.trim()
     };
+    if (submitBtn) submitBtn.disabled = true;
     try {
       const res = await apiPost('saveConfig', payload);
       if (!res.success) throw new Error(res.message);
-      AppState.config = { ...AppState.config, ...payload };
+      const savedCfg = res.config || {
+        APP_NAME: payload.APP_NAME,
+        APP_SUBTITLE: payload.APP_SUBTITLE,
+        LOGO_URL: payload.LOGO_URL,
+        LOGIN_IMAGE_URL: payload.LOGIN_IMAGE_URL,
+        KECAMATAN_LAT: payload.KECAMATAN_LAT,
+        KECAMATAN_LNG: payload.KECAMATAN_LNG
+      };
+      AppState.config = { ...AppState.config, ...savedCfg };
+      AppState.pendingLoginImgBase64 = '';
+      storeSet('bootstrap', JSON.stringify({
+        user: AppState.user, config: AppState.config, desa: AppState.desa,
+        referensi: AppState.referensi, ppks: AppState.ppks, logs: AppState.logs, users: AppState.users
+      }));
       applyBranding();
+      renderSettingsView();
       showToast(res.message, 'success');
     } catch (err) {
       showToast(err.message, 'error');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
   }
 

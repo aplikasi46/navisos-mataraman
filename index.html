@@ -45,8 +45,7 @@
           </div>
         </div>
 
-        <h1 class="login-heading">Login</h1>
-        <p class="login-desc">Masuk menggunakan akun Admin Kecamatan atau Petugas 15 Desa.</p>
+        <h1 class="login-heading" style="margin-bottom:22px;">Login</h1>
 
         <form id="login-form" novalidate>
           <div class="form-group">
@@ -76,54 +75,60 @@
         </form>
       </div>
 
-      <div class="login-visual-panel">
-        <svg class="login-topo-bg" viewBox="0 0 400 480" fill="none" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M-40 80C60 40 120 140 220 90C320 40 360 110 440 70" stroke="currentColor" stroke-dasharray="4 4" stroke-width="1.5"/>
-          <path d="M-40 180C80 130 140 230 250 175C340 130 380 200 440 160" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M-40 290C50 250 150 340 260 280C350 230 390 300 440 260" stroke="currentColor" stroke-dasharray="6 4" stroke-width="1.5"/>
-          <path d="M-40 390C70 350 160 430 270 380C360 340 400 400 440 370" stroke="currentColor" stroke-width="1.5"/>
-        </svg>
+      <div class="login-visual-panel" id="login-visual-panel">
+        <div id="login-visual-default" class="login-visual-default">
+          <svg class="login-topo-bg" viewBox="0 0 400 480" fill="none" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M-40 80C60 40 120 140 220 90C320 40 360 110 440 70" stroke="currentColor" stroke-dasharray="4 4" stroke-width="1.5"/>
+            <path d="M-40 180C80 130 140 230 250 175C340 130 380 200 440 160" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M-40 290C50 250 150 340 260 280C350 230 390 300 440 260" stroke="currentColor" stroke-dasharray="6 4" stroke-width="1.5"/>
+            <path d="M-40 390C70 350 160 430 270 380C360 340 400 400 440 370" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
 
-        <div class="login-preview-widget" aria-hidden="true">
-          <div class="login-mini-card">
-            <div class="login-mini-grid">
-              <div class="login-mini-tile">
-                <svg width="110" height="52" viewBox="0 0 120 60" fill="none">
-                  <path d="M8 46C28 32 45 20 65 28C85 36 100 14 114 10" stroke="#6D28D9" stroke-opacity="0.35" stroke-dasharray="4 3" stroke-width="2.5" stroke-linecap="round"/>
-                  <path d="M12 16L38 34L70 24L104 42" stroke="#6D28D9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                  <circle cx="38" cy="34" r="4" fill="#6D28D9"/>
-                  <circle cx="70" cy="24" r="4" fill="#14B8A6"/>
-                  <circle cx="104" cy="42" r="4" fill="#6D28D9"/>
-                </svg>
-              </div>
-              <div class="login-mini-tile">
-                <div class="login-mini-bars">
-                  <span style="height:18px;background:#A7F3D0;"></span>
-                  <span style="height:30px;background:#14B8A6;"></span>
-                  <span style="height:22px;background:#DDD6FE;"></span>
-                  <span style="height:38px;background:#6D28D9;"></span>
+          <div class="login-preview-widget" aria-hidden="true">
+            <div class="login-mini-card">
+              <div class="login-mini-grid">
+                <div class="login-mini-tile">
+                  <svg width="110" height="52" viewBox="0 0 120 60" fill="none">
+                    <path d="M8 46C28 32 45 20 65 28C85 36 100 14 114 10" stroke="#6D28D9" stroke-opacity="0.35" stroke-dasharray="4 3" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M12 16L38 34L70 24L104 42" stroke="#6D28D9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="38" cy="34" r="4" fill="#6D28D9"/>
+                    <circle cx="70" cy="24" r="4" fill="#14B8A6"/>
+                    <circle cx="104" cy="42" r="4" fill="#6D28D9"/>
+                  </svg>
+                </div>
+                <div class="login-mini-tile">
+                  <div class="login-mini-bars">
+                    <span style="height:18px;background:#A7F3D0;"></span>
+                    <span style="height:30px;background:#14B8A6;"></span>
+                    <span style="height:22px;background:#DDD6FE;"></span>
+                    <span style="height:38px;background:#6D28D9;"></span>
+                  </div>
                 </div>
               </div>
+              <div class="login-mini-chips">
+                <div class="login-mini-chip"></div>
+                <div class="login-mini-chip"></div>
+                <div class="login-mini-chip active"></div>
+              </div>
             </div>
-            <div class="login-mini-chips">
-              <div class="login-mini-chip"></div>
-              <div class="login-mini-chip"></div>
-              <div class="login-mini-chip active"></div>
+            <div class="login-floating-pill">
+              <div style="width:28px;height:28px;border-radius:50%;background:#F3F0FF;color:#6D28D9;display:flex;align-items:center;justify-content:center;">
+                <i data-lucide="navigation" style="width:14px;height:14px;"></i>
+              </div>
+              <div style="flex:1;display:flex;flex-direction:column;gap:5px;">
+                <div style="height:6px;width:100%;border-radius:99px;background:#1E1B4B;"></div>
+                <div style="height:4px;width:65%;border-radius:99px;background:#CBD5E1;"></div>
+              </div>
             </div>
           </div>
-          <div class="login-floating-pill">
-            <div style="width:28px;height:28px;border-radius:50%;background:#F3F0FF;color:#6D28D9;display:flex;align-items:center;justify-content:center;">
-              <i data-lucide="navigation" style="width:14px;height:14px;"></i>
-            </div>
-            <div style="flex:1;display:flex;flex-direction:column;gap:5px;">
-              <div style="height:6px;width:100%;border-radius:99px;background:#1E1B4B;"></div>
-              <div style="height:4px;width:65%;border-radius:99px;background:#CBD5E1;"></div>
-            </div>
-          </div>
+
+          <h2 class="login-visual-title">Pemetaan &amp; Layanan Sosial Terpadu</h2>
+          <p class="login-visual-sub">Pantau sebaran penerima layanan sosial di 15 Desa Kecamatan Mataraman secara cepat dan akurat.</p>
         </div>
 
-        <h2 class="login-visual-title">Pemetaan &amp; Layanan Sosial Terpadu</h2>
-        <p class="login-visual-sub">Pantau sebaran penerima layanan sosial di 15 Desa Kecamatan Mataraman secara cepat dan akurat.</p>
+        <div id="login-visual-custom" class="login-custom-wrap hidden">
+          <img id="login-custom-img" class="login-custom-img" alt="Gambar Halaman Login" />
+        </div>
       </div>
     </div>
   </section>
@@ -1005,6 +1010,31 @@
                 <div class="form-group">
                   <label class="form-label" for="cfg-logo-url">LOGO_URL (Opsional)</label>
                   <input id="cfg-logo-url" type="url" class="form-control" placeholder="https://..." />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cfg-login-img-url">Gambar Panel Kanan Login (Opsional)</label>
+                  <input id="cfg-login-img-file" type="file" accept="image/*" class="hidden" />
+                  <div class="cfg-login-img-card">
+                    <div id="cfg-login-img-preview-box" class="cfg-login-img-preview hidden">
+                      <img id="cfg-login-img-preview" alt="Pratinjau Gambar Halaman Login" />
+                    </div>
+                    <div id="cfg-login-img-empty" class="cfg-login-img-empty">
+                      <i data-lucide="image" style="width:18px;height:18px;color:var(--primary);"></i>
+                      <span>Menggunakan tampilan bawaan NaviSos</span>
+                    </div>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+                      <button type="button" id="btn-cfg-pick-login-img" class="btn btn-soft btn-sm">
+                        <i data-lucide="upload" style="width:14px;height:14px;"></i>
+                        <span>Unggah / Ganti Gambar</span>
+                      </button>
+                      <button type="button" id="btn-cfg-clear-login-img" class="btn btn-outline btn-sm hidden">
+                        <i data-lucide="rotate-ccw" style="width:14px;height:14px;"></i>
+                        <span>Kembalikan Default</span>
+                      </button>
+                    </div>
+                  </div>
+                  <input id="cfg-login-img-url" type="url" class="form-control" style="margin-top:8px;" placeholder="Atau tempel URL gambar langsung (https://...)" />
+                  <p class="form-hint" style="margin-top:5px;">Ukuran panel kanan halaman Login otomatis menyesuaikan rasio gambar yang diunggah.</p>
                 </div>
                 <div class="form-row-2">
                   <div class="form-group">
