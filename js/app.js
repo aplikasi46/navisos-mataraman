@@ -1294,8 +1294,10 @@
       });
     }
 
+    // Sembunyikan label & ikon bisnis/komersial (toko, depo, pertokoan, dsb.) agar peta bersih
+    const cleanPoiStyle = encodeURIComponent('s.t:33|p.v:off');
     const lyrs = mode === 'sat' ? 'y' : 'm';
-    return L.tileLayer(`https://mt{s}.google.com/vt/lyrs=${lyrs}&x={x}&y={y}&z={z}`, {
+    return L.tileLayer(`https://mt{s}.google.com/vt/lyrs=${lyrs}&apistyle=${cleanPoiStyle}&x={x}&y={y}&z={z}`, {
       subdomains: ['0', '1', '2', '3'],
       maxZoom: 20,
       keepBuffer: 2,
