@@ -2641,3 +2641,50 @@ html[data-theme="dark"] .btn-rute-maps:hover {
 .leaflet-tooltip.kantor-pin-label::before {
   display: none;
 }
+
+/* ============================================================================
+   GAS Doc Engine UI (Summary Strip, Dynamic Form, Signers, Verification)
+   ============================================================================ */
+.de-summary-strip {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-tint);
+  border: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+}
+
+.de-dynamic-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.de-dynamic-grid .de-field-full {
+  grid-column: 1 / -1;
+}
+
+.de-signer-box {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-strong);
+}
+
+.de-verify-box {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+@media (max-width: 768px) {
+  .de-dynamic-grid {
+    grid-template-columns: 1fr;
+  }
+}

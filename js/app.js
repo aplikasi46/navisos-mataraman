@@ -66,7 +66,14 @@
     pendingLoginImgBase64: '',
     pendingPdfDoc: null,
     pendingPdfName: 'Laporan_NaviSos.pdf',
-    confirmCallback: null
+    confirmCallback: null,
+    docEngine: {
+      loaded: false,
+      tab: 'BUAT',
+      templates: [],
+      pejabat: [],
+      dokumen: []
+    }
   };
 
   // Map & Chart Handles
@@ -89,6 +96,10 @@
     bindEvents();
     refreshIcons();
     restoreSessionOrLoadPublic();
+    const verifyCode = new URLSearchParams(window.location.search).get('verify');
+    if (verifyCode) {
+      openDocVerifyModal(verifyCode);
+    }
   });
 
   function refreshIcons() {
@@ -498,6 +509,46 @@
     });
     document.getElementById('user-form').addEventListener('submit', handleUserSubmit);
 
+    // GAS Doc Engine Events
+    document.querySelectorAll('[data-doc-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchDocEngineTab(btn.getAttribute('data-doc-tab')));
+    });
+    document.getElementById('btn-doc-refresh').addEventListener('click', () => loadDocEngine(true));
+    document.getElementById('btn-doc-open-verify').addEventListener('click', () => openDocVerifyModal(''));
+    document.getElementById('doc-select-wilayah').addEventListener('change', () => {
+      renderDocWilayahSummary();
+      renderDocSignerSlots();
+    });
+    document.getElementById('doc-select-template').addEventListener('change', () => {
+      renderDocDynamicForm();
+      renderDocSignerSlots();
+    });
+    document.getElementById('btn-doc-reset-form').addEventListener('click', resetDocGenerateForm);
+    document.getElementById('btn-doc-save-draft').addEventListener('click', () => handleDocSaveOrPublish(false));
+    document.getElementById('doc-generate-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      handleDocSaveOrPublish(true);
+    });
+    document.getElementById('doc-filter-status').addEventListener('change', renderDocArsipTable);
+    document.getElementById('doc-search').addEventListener('input', renderDocArsipTable);
+    document.getElementById('btn-de-create-starter').addEventListener('click', handleDeCreateStarterTemplates);
+    document.getElementById('btn-de-add-template').addEventListener('click', () => openDeTemplateModal());
+    document.getElementById('de-tpl-cakupan').addEventListener('change', (e) => {
+      document.getElementById('wrap-de-tpl-desa').classList.toggle('hidden', e.target.value !== 'DESA');
+    });
+    document.getElementById('de-template-form').addEventListener('submit', handleDeTemplateSubmit);
+    document.getElementById('btn-de-add-pejabat').addEventListener('click', () => openDePejabatModal());
+    document.getElementById('de-pj-cakupan').addEventListener('change', (e) => {
+      document.getElementById('wrap-de-pj-desa').classList.toggle('hidden', e.target.value !== 'DESA');
+    });
+    document.getElementById('de-pejabat-form').addEventListener('submit', handleDePejabatSubmit);
+    document.getElementById('de-sign-slot').addEventListener('change', updateDeSignSlotInfo);
+    document.getElementById('de-sign-bypass').addEventListener('change', (e) => {
+      document.getElementById('wrap-de-sign-pin').classList.toggle('hidden', e.target.checked);
+    });
+    document.getElementById('de-sign-form').addEventListener('submit', handleDeSignSubmit);
+    document.getElementById('de-verify-form').addEventListener('submit', handleDeVerifySubmit);
+
     document.querySelectorAll('[data-copy-target]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const el = document.getElementById(btn.getAttribute('data-copy-target'));
@@ -625,6 +676,7 @@
     AppState.ppks = [];
     AppState.logs = [];
     AppState.users = [];
+    AppState.docEngine = { loaded: false, tab: 'BUAT', templates: [], pejabat: [], dokumen: [] };
     storeRemove('token');
     storeRemove('bootstrap');
   }
@@ -692,6 +744,8 @@
     const scopeText = isDesa ? `Desa ${AppState.user.desaBinaan}` : 'Kecamatan Mataraman';
     document.getElementById('data-eyebrow-scope').textContent = scopeText;
     document.getElementById('master-eyebrow-scope').textContent = scopeText;
+    const docScopeEl = document.getElementById('doc-eyebrow-scope');
+    if (docScopeEl) docScopeEl.textContent = scopeText;
     document.getElementById('data-stat-scope').textContent = isDesa ? AppState.user.desaBinaan : `${AppState.desa.length || 15} Desa`;
     document.getElementById('dash-scope-subtitle').textContent = isTamu
       ? 'Mode Tamu (Hanya Lihat) — Ringkasan data PPKS Kecamatan Mataraman'
@@ -747,6 +801,8 @@
       renderDataTable();
     } else if (section === 'master') {
       renderMasterTable();
+    } else if (section === 'dokumen') {
+      loadDocEngine(false);
     } else if (section === 'log') {
       renderLogTable();
     } else if (section === 'pengaturan') {
@@ -890,13 +946,19 @@
     const desaNames = AppState.desa.map((d) => d.Nama_Desa);
 
     // Desa selectors
-    ['data-filter-desa', 'log-filter-desa', 'map-select-desa', 'inp-desa', 'usr-desa'].forEach((id) => {
+    ['data-filter-desa', 'log-filter-desa', 'map-select-desa', 'inp-desa', 'usr-desa', 'doc-select-wilayah', 'de-tpl-desa', 'de-pj-desa'].forEach((id) => {
       const sel = document.getElementById(id);
       if (!sel) return;
       const prev = sel.value;
-      if (id === 'inp-desa' || id === 'usr-desa') {
+      if (id === 'inp-desa' || id === 'usr-desa' || id === 'de-pj-desa') {
         sel.innerHTML = `<option value="">Pilih Desa...</option>` +
           desaNames.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+      } else if (id === 'de-tpl-desa') {
+        sel.innerHTML = `<option value="">Semua Desa (Template Umum Desa)</option>` +
+          desaNames.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+      } else if (id === 'doc-select-wilayah') {
+        sel.innerHTML = `<option value="Kecamatan Mataraman">Seluruh Kecamatan Mataraman (${desaNames.length} Desa)</option>` +
+          desaNames.map((n) => `<option value="${escapeHtml(n)}">Desa ${escapeHtml(n)}</option>`).join('');
       } else if (id === 'map-select-desa') {
         sel.innerHTML = `<option value="">Seluruh Kecamatan (${desaNames.length} Desa)</option>` +
           desaNames.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
@@ -905,12 +967,13 @@
           desaNames.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
       }
 
-      if (isDesa && id !== 'usr-desa') {
+      const lockDesa = isDesa && id !== 'usr-desa' && id !== 'de-tpl-desa' && id !== 'de-pj-desa';
+      if (lockDesa) {
         sel.value = myDesa;
         sel.disabled = true;
       } else {
         sel.disabled = false;
-        if (prev && desaNames.includes(prev)) sel.value = prev;
+        if (prev && (desaNames.includes(prev) || prev === 'Kecamatan Mataraman')) sel.value = prev;
       }
     });
 
@@ -2825,6 +2888,734 @@
       }
     };
     openModal('modal-confirm');
+  }
+
+  // ==========================================================================
+  // GAS DOC ENGINE (Template Scanner, Form Builder, TTD PIN & Verifikasi QR)
+  // ==========================================================================
+  async function loadDocEngine(force = false) {
+    if (!AppState.token) return;
+    if (AppState.docEngine.loaded && !force) {
+      renderDocEngineAll();
+      return;
+    }
+    setSyncIndicator(true);
+    try {
+      const res = await apiPost('deBootstrap');
+      if (!res.success) throw new Error(res.message || 'Gagal memuat GAS Doc Engine.');
+      const d = res.data || {};
+      AppState.docEngine.templates = Array.isArray(d.templates) ? d.templates : [];
+      AppState.docEngine.pejabat = Array.isArray(d.pejabat) ? d.pejabat : [];
+      AppState.docEngine.dokumen = Array.isArray(d.dokumen) ? d.dokumen : [];
+      AppState.docEngine.loaded = true;
+      renderDocEngineAll();
+      if (force) showToast('Data GAS Doc Engine disinkronkan.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Pastikan modul DE_*.gs sudah ditambahkan ke Google Apps Script.', 'error');
+    } finally {
+      setSyncIndicator(false);
+    }
+  }
+
+  function switchDocEngineTab(tab) {
+    AppState.docEngine.tab = tab;
+    document.querySelectorAll('[data-doc-tab]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-doc-tab') === tab);
+    });
+    document.getElementById('doc-panel-buat').classList.toggle('hidden', tab !== 'BUAT');
+    document.getElementById('doc-panel-arsip').classList.toggle('hidden', tab !== 'ARSIP');
+    const tplPanel = document.getElementById('doc-panel-template');
+    if (tplPanel) tplPanel.classList.toggle('hidden', tab !== 'TEMPLATE');
+    refreshIcons();
+  }
+
+  function renderDocEngineAll() {
+    document.getElementById('doc-count-arsip').textContent = AppState.docEngine.dokumen.length.toLocaleString('id-ID');
+    renderDocTemplateSelect();
+    renderDocWilayahSummary();
+    renderDocDynamicForm();
+    renderDocSignerSlots();
+    renderDocArsipTable();
+    if (AppState.user && AppState.user.role === 'ADMIN_KECAMATAN') {
+      renderDeTemplateTable();
+      renderDePejabatTable();
+    }
+    refreshIcons();
+  }
+
+  function getDocWilayahList(wilayah) {
+    const target = String(wilayah || '').trim();
+    if (!target || target === 'Kecamatan Mataraman') return AppState.ppks || [];
+    return (AppState.ppks || []).filter((r) => String(r.desa || '').trim() === target);
+  }
+
+  function renderDocWilayahSummary() {
+    const el = document.getElementById('doc-wilayah-preview');
+    const sel = document.getElementById('doc-select-wilayah');
+    if (!el || !sel) return;
+    const wilayah = sel.value || (AppState.user?.role === 'ADMIN_DESA' ? AppState.user.desaBinaan : 'Kecamatan Mataraman');
+    const list = getDocWilayahList(wilayah);
+    const anak = list.filter((r) => r.kelompokPpks === 'Kelompok Anak').length;
+    const lansia = list.filter((r) => r.kelompokPpks === 'Kelompok Lanjut Usia & Disabilitas').length;
+    const ketunaan = list.filter((r) => r.kelompokPpks === 'Kelompok Ketunaan Sosial & Penyimpangan Perilaku').length;
+    const rentan = list.filter((r) => r.kelompokPpks === 'Kelompok Kerentanan Sosial, Keluarga & Bencana').length;
+    const mapped = list.filter((r) => parseCoord(r.latitude) != null && parseCoord(r.longitude) != null).length;
+
+    el.innerHTML = `
+      <strong>Data Otomatis Wilayah (${escapeHtml(wilayah)}):</strong>
+      Total <strong>${list.length.toLocaleString('id-ID')}</strong> warga PPKS &bull;
+      Anak: <strong>${anak}</strong> &bull;
+      Lansia &amp; Dis.: <strong>${lansia}</strong> &bull;
+      Ketunaan: <strong>${ketunaan}</strong> &bull;
+      Rentan: <strong>${rentan}</strong> &bull;
+      Terpetakan GPS: <strong>${mapped}</strong>
+      <div style="font-size:11.5px;color:var(--text-muted);margin-top:3px;">Daftar PPKS wilayah ini otomatis mengisi tabel <code>{{ #DAFTAR_PPKS }}</code> (tanpa NIK mentah).</div>
+    `;
+  }
+
+  function renderDocTemplateSelect() {
+    const sel = document.getElementById('doc-select-template');
+    if (!sel) return;
+    const prev = sel.value;
+    const activeTpls = AppState.docEngine.templates.filter((t) => t.aktif === 'AKTIF');
+    if (!activeTpls.length) {
+      sel.innerHTML = '<option value="">Belum ada template aktif (buat di tab Kelola Template)</option>';
+      return;
+    }
+    sel.innerHTML = activeTpls.map((t) =>
+      `<option value="${escapeHtml(t.id)}">${escapeHtml(t.nama)} [${escapeHtml(t.engine.toUpperCase())} • v${t.versi}]</option>`
+    ).join('');
+    if (prev && activeTpls.some((t) => t.id === prev)) sel.value = prev;
+  }
+
+  function renderDocDynamicForm(existingIsian = null) {
+    const box = document.getElementById('doc-dynamic-fields');
+    const tplId = document.getElementById('doc-select-template')?.value;
+    if (!box) return;
+    const tpl = AppState.docEngine.templates.find((t) => t.id === tplId);
+    if (!tpl) {
+      box.innerHTML = '<div style="grid-column:1/-1;color:var(--text-muted);font-size:13px;">Pilih atau buat template dokumen terlebih dahulu agar formulir isian muncul otomatis.</div>';
+      return;
+    }
+
+    const customFields = (tpl.bidang || []).filter((f) => !f.autoWilayah);
+    if (!customFields.length) {
+      box.innerHTML = '<div style="grid-column:1/-1;color:var(--secondary-text);font-size:13px;">Seluruh data pada template ini terisi otomatis dari database PPKS wilayah &amp; otoritas server.</div>';
+      return;
+    }
+
+    box.innerHTML = customFields.map((f) => {
+      const val = existingIsian && Object.prototype.hasOwnProperty.call(existingIsian, f.kunci)
+        ? existingIsian[f.kunci]
+        : (f.bawaan || '');
+      const fullCls = f.tipe === 'textarea' ? 'de-field-full' : '';
+      const reqAttr = f.wajib ? 'required' : '';
+      const inputHtml = f.tipe === 'textarea'
+        ? `<textarea class="form-control" data-de-field="${escapeHtml(f.kunci)}" rows="3" placeholder="${escapeHtml(f.bawaan || '')}" ${reqAttr}>${escapeHtml(val)}</textarea>`
+        : `<input type="${f.tipe === 'date' || f.tipe === 'number' ? f.tipe : 'text'}" class="form-control" data-de-field="${escapeHtml(f.kunci)}" value="${escapeHtml(val)}" placeholder="${escapeHtml(f.bawaan || '')}" ${reqAttr} />`;
+      return `
+        <div class="form-group ${fullCls}" style="margin-bottom:0;">
+          <label class="form-label">${escapeHtml(f.label)} ${f.wajib ? '<span style="color:var(--danger);">*</span>' : ''}</label>
+          ${inputHtml}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderDocSignerSlots(existingSigners = null) {
+    const wrap = document.getElementById('doc-signer-wrap');
+    const slotsBox = document.getElementById('doc-signer-slots');
+    const tplId = document.getElementById('doc-select-template')?.value;
+    if (!wrap || !slotsBox) return;
+
+    const tpl = AppState.docEngine.templates.find((t) => t.id === tplId);
+    const slots = (tpl && Array.isArray(tpl.slotTtd)) ? tpl.slotTtd : [];
+    if (!slots.length) {
+      wrap.classList.add('hidden');
+      slotsBox.innerHTML = '';
+      return;
+    }
+
+    const wilayah = document.getElementById('doc-select-wilayah')?.value || '';
+    const activePj = AppState.docEngine.pejabat.filter((p) =>
+      p.aktif === 'AKTIF' && (p.cakupan === 'KECAMATAN' || !wilayah || wilayah === 'Kecamatan Mataraman' || p.desa === wilayah)
+    );
+
+    wrap.classList.remove('hidden');
+    slotsBox.innerHTML = slots.map((slotNum) => {
+      const prevSigner = Array.isArray(existingSigners)
+        ? existingSigners.find((s) => Number(s.slot) === Number(slotNum))
+        : null;
+      const options = activePj.map((p) => {
+        const lbl = `${p.nama}${p.gelar ? ', ' + p.gelar : ''} — ${p.jabatan} (${p.desa})`;
+        const selected = prevSigner && prevSigner.pejabatId === p.id ? 'selected' : '';
+        return `<option value="${escapeHtml(p.id)}" ${selected}>${escapeHtml(lbl)}</option>`;
+      }).join('');
+      return `
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="de-slot-select-${slotNum}">Penanda Tangan Slot #${slotNum}</label>
+          <select id="de-slot-select-${slotNum}" class="form-control" data-de-slot="${slotNum}">
+            <option value="">Pilih Pejabat...</option>
+            ${options}
+          </select>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function resetDocGenerateForm() {
+    document.getElementById('doc-edit-id').value = '';
+    document.getElementById('doc-form-title').textContent = 'Formulir Dokumen & Laporan Wilayah';
+    renderDocWilayahSummary();
+    renderDocDynamicForm();
+    renderDocSignerSlots();
+  }
+
+  async function handleDocSaveOrPublish(publishFlow) {
+    const templateId = document.getElementById('doc-select-template').value;
+    const desa = document.getElementById('doc-select-wilayah').value;
+    if (!templateId || !desa) {
+      showToast('Pilih wilayah dan template dokumen terlebih dahulu.', 'warning');
+      return;
+    }
+
+    const dataIsian = {};
+    document.querySelectorAll('[data-de-field]').forEach((el) => {
+      dataIsian[el.getAttribute('data-de-field')] = el.value.trim();
+    });
+
+    const slotSelects = Array.from(document.querySelectorAll('[data-de-slot]'));
+    const penandatanganSlots = slotSelects.map((el) => ({
+      slot: Number(el.getAttribute('data-de-slot')),
+      pejabatId: el.value
+    })).filter((s) => Boolean(s.pejabatId));
+
+    const saveBtn = document.getElementById('btn-doc-save-draft');
+    const pubBtn = document.getElementById('btn-doc-submit-publish');
+    if (saveBtn) saveBtn.disabled = true;
+    if (pubBtn) pubBtn.disabled = true;
+
+    try {
+      const saveRes = await apiPost('deSimpanDokumen', {
+        id: document.getElementById('doc-edit-id').value,
+        templateId,
+        desa,
+        dataIsian
+      });
+      if (!saveRes.success) throw new Error(saveRes.message);
+      const docId = saveRes.data.id;
+
+      if (!publishFlow) {
+        showToast(saveRes.message, 'success');
+        resetDocGenerateForm();
+        await loadDocEngine(true);
+        switchDocEngineTab('ARSIP');
+        return;
+      }
+
+      if (slotSelects.length > 0) {
+        if (penandatanganSlots.length < slotSelects.length) {
+          throw new Error('Pilih pejabat penanda tangan untuk semua slot sebelum mengajukan TTD.');
+        }
+        const ttdRes = await apiPost('deAjukanTtd', { dokumenId: docId, penandatanganSlots });
+        if (!ttdRes.success) throw new Error(ttdRes.message);
+        showToast(ttdRes.message, 'success');
+        resetDocGenerateForm();
+        await loadDocEngine(true);
+        switchDocEngineTab('ARSIP');
+        openDeSignModal(docId);
+      } else {
+        showToast('Merender & menerbitkan dokumen PDF ber-QR...', 'info');
+        const pubRes = await apiPost('deTerbitkanDokumen', {
+          dokumenId: docId,
+          frontendUrl: window.location.origin + window.location.pathname
+        });
+        if (!pubRes.success) throw new Error(pubRes.message);
+        showToast(pubRes.message, 'success');
+        resetDocGenerateForm();
+        await loadDocEngine(true);
+        switchDocEngineTab('ARSIP');
+        if (pubRes.data?.berkas?.pdfUrl) {
+          window.open(pubRes.data.berkas.pdfUrl, '_blank', 'noopener');
+        }
+      }
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+      if (pubBtn) pubBtn.disabled = false;
+    }
+  }
+
+  function renderDocArsipTable() {
+    const body = document.getElementById('doc-table-body');
+    if (!body) return;
+    const statusFilter = document.getElementById('doc-filter-status')?.value || '';
+    const q = (document.getElementById('doc-search')?.value || '').trim().toLowerCase();
+    const tplMap = new Map(AppState.docEngine.templates.map((t) => [t.id, t]));
+
+    const rows = AppState.docEngine.dokumen.filter((d) => {
+      if (statusFilter && d.status !== statusFilter) return false;
+      const tpl = tplMap.get(d.templateId);
+      const hay = `${d.id} ${d.nomor} ${d.desa} ${d.kodeVerifikasi} ${tpl ? tpl.nama : ''}`.toLowerCase();
+      return !q || hay.includes(q);
+    });
+
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px;">Belum ada arsip dokumen yang cocok.</td></tr>';
+      return;
+    }
+
+    body.innerHTML = rows.map((d) => {
+      const tpl = tplMap.get(d.templateId);
+      const statusBadge = d.status === 'TERBIT'
+        ? 'badge-mint'
+        : (d.status === 'MENUNGGU_TTD' ? 'badge-violet' : (d.status === 'DITARIK' ? 'badge-danger' : 'badge-neutral'));
+      const signers = Array.isArray(d.penandatangan) ? d.penandatangan : [];
+      const allSigned = signers.length === 0 || signers.every((s) => s.status === 'DISETUJUI');
+      const signerSummary = signers.length
+        ? signers.map((s) => `Slot #${s.slot}: ${s.nama} (${s.status})`).join('<br>')
+        : 'Tanpa TTD pejabat';
+
+      let actions = '';
+      if (d.status === 'DRAF' || d.status === 'MENUNGGU_TTD') {
+        actions += `<button type="button" class="btn btn-outline btn-sm" data-de-edit-doc="${escapeHtml(d.id)}">Edit</button>`;
+        if (signers.length && !allSigned) {
+          actions += `<button type="button" class="btn btn-soft btn-sm" data-de-sign-doc="${escapeHtml(d.id)}">Setujui TTD</button>`;
+        }
+        if (allSigned) {
+          actions += `<button type="button" class="btn btn-primary btn-sm" data-de-publish-doc="${escapeHtml(d.id)}">Terbitkan PDF</button>`;
+        }
+      } else if (d.status === 'TERBIT') {
+        if (d.berkas?.pdfUrl) {
+          actions += `<a href="${escapeHtml(d.berkas.pdfUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="color:#fff;">Buka PDF</a>`;
+        }
+        if (d.kodeVerifikasi) {
+          actions += `<button type="button" class="btn btn-soft btn-sm" data-de-check-qr="${escapeHtml(d.kodeVerifikasi)}">Cek QR</button>`;
+        }
+        actions += `<button type="button" class="btn btn-outline btn-sm" data-de-retract-doc="${escapeHtml(d.id)}">Tarik ke Draf</button>`;
+      }
+
+      return `
+        <tr>
+          <td>
+            <strong style="color:var(--primary);">${escapeHtml(d.nomor && d.nomor !== '-' ? d.nomor : d.id)}</strong>
+            <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(d.id)}</div>
+          </td>
+          <td>
+            <strong>${escapeHtml(tpl ? tpl.nama : d.templateId)}</strong>
+            <div style="font-size:12px;color:var(--text-secondary);">Wilayah: ${escapeHtml(d.desa)}</div>
+          </td>
+          <td>
+            <span class="badge ${statusBadge}">${escapeHtml(d.status)}</span>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${signerSummary}</div>
+          </td>
+          <td>
+            ${d.kodeVerifikasi
+              ? `<code style="font-size:11.5px;">${escapeHtml(d.kodeVerifikasi)}</code>`
+              : '<span style="font-size:12px;color:var(--text-muted);">-</span>'}
+          </td>
+          <td style="text-align:right;">
+            <div style="display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;">${actions}</div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    body.querySelectorAll('[data-de-edit-doc]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const doc = AppState.docEngine.dokumen.find((x) => x.id === b.getAttribute('data-de-edit-doc'));
+        if (!doc) return;
+        document.getElementById('doc-edit-id').value = doc.id;
+        document.getElementById('doc-form-title').textContent = `Edit Draf Dokumen — ${doc.id}`;
+        document.getElementById('doc-select-wilayah').value = doc.desa;
+        document.getElementById('doc-select-template').value = doc.templateId;
+        renderDocWilayahSummary();
+        renderDocDynamicForm(doc.dataIsian || {});
+        renderDocSignerSlots(doc.penandatangan || []);
+        switchDocEngineTab('BUAT');
+      });
+    });
+
+    body.querySelectorAll('[data-de-sign-doc]').forEach((b) => {
+      b.addEventListener('click', () => openDeSignModal(b.getAttribute('data-de-sign-doc')));
+    });
+
+    body.querySelectorAll('[data-de-publish-doc]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const docId = b.getAttribute('data-de-publish-doc');
+        b.disabled = true;
+        showToast('Menerbitkan dokumen resmi PDF ber-QR...', 'info');
+        try {
+          const res = await apiPost('deTerbitkanDokumen', {
+            dokumenId: docId,
+            frontendUrl: window.location.origin + window.location.pathname
+          });
+          if (!res.success) throw new Error(res.message);
+          showToast(res.message, 'success');
+          await loadDocEngine(true);
+          if (res.data?.berkas?.pdfUrl) window.open(res.data.berkas.pdfUrl, '_blank', 'noopener');
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          b.disabled = false;
+        }
+      });
+    });
+
+    body.querySelectorAll('[data-de-check-qr]').forEach((b) => {
+      b.addEventListener('click', () => openDocVerifyModal(b.getAttribute('data-de-check-qr')));
+    });
+
+    body.querySelectorAll('[data-de-retract-doc]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const docId = b.getAttribute('data-de-retract-doc');
+        document.getElementById('confirm-message').textContent = `Tarik dokumen terbit ${docId} menjadi draf baru? Dokumen lama akan berstatus DITARIK.`;
+        AppState.confirmCallback = async () => {
+          try {
+            const res = await apiPost('deTarikKeDraf', { dokumenId: docId });
+            if (!res.success) throw new Error(res.message);
+            showToast(res.message, 'success');
+            await loadDocEngine(true);
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        };
+        openModal('modal-confirm');
+      });
+    });
+    refreshIcons();
+  }
+
+  function renderDeTemplateTable() {
+    const body = document.getElementById('de-template-table-body');
+    if (!body) return;
+    const rows = AppState.docEngine.templates;
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px;">Belum ada template. Klik "Buat Template Contoh" untuk membuat template Docs &amp; Sheets otomatis.</td></tr>';
+      return;
+    }
+
+    body.innerHTML = rows.map((t) => `
+      <tr>
+        <td>
+          <strong style="color:var(--primary);">${escapeHtml(t.kode)}</strong>
+          <div>${escapeHtml(t.nama)}</div>
+        </td>
+        <td>
+          <span class="badge badge-neutral">${escapeHtml(t.cakupan)}</span>
+          ${t.desaTarget ? `<div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t.desaTarget)}</div>` : ''}
+        </td>
+        <td><span class="badge badge-violet">${escapeHtml(t.engine.toUpperCase())}</span></td>
+        <td style="font-size:12px;">${(t.bidang || []).length} field &bull; ${(t.slotTtd || []).length} slot TTD</td>
+        <td class="tabular-nums">v${t.versi}</td>
+        <td style="text-align:right;">
+          <div style="display:inline-flex;gap:6px;">
+            <button type="button" class="btn btn-soft btn-sm" data-de-scan-tpl="${escapeHtml(t.id)}" title="Pindai ulang placeholder template">Pindai</button>
+            <button type="button" class="btn-action-icon btn-action-edit" data-de-edit-tpl="${escapeHtml(t.id)}" aria-label="Edit Template"><i data-lucide="pencil" style="width:15px;height:15px;"></i></button>
+            <button type="button" class="btn-action-icon btn-action-delete" data-de-del-tpl="${escapeHtml(t.id)}" aria-label="Hapus Template"><i data-lucide="trash-2" style="width:15px;height:15px;"></i></button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+
+    body.querySelectorAll('[data-de-scan-tpl]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        b.disabled = true;
+        try {
+          const res = await apiPost('dePindaiTemplate', { templateId: b.getAttribute('data-de-scan-tpl') });
+          if (!res.success) throw new Error(res.message);
+          showToast(res.message, 'success');
+          await loadDocEngine(true);
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          b.disabled = false;
+        }
+      });
+    });
+
+    body.querySelectorAll('[data-de-edit-tpl]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const tpl = AppState.docEngine.templates.find((x) => x.id === b.getAttribute('data-de-edit-tpl'));
+        openDeTemplateModal(tpl);
+      });
+    });
+
+    body.querySelectorAll('[data-de-del-tpl]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const id = b.getAttribute('data-de-del-tpl');
+        document.getElementById('confirm-message').textContent = 'Hapus template dokumen ini?';
+        AppState.confirmCallback = async () => {
+          try {
+            const res = await apiPost('deHapusTemplate', { templateId: id });
+            if (!res.success) throw new Error(res.message);
+            showToast(res.message, 'success');
+            await loadDocEngine(true);
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        };
+        openModal('modal-confirm');
+      });
+    });
+    refreshIcons();
+  }
+
+  async function handleDeCreateStarterTemplates() {
+    const btn = document.getElementById('btn-de-create-starter');
+    if (btn) btn.disabled = true;
+    showToast('Membuat template Google Docs & Sheets siap pakai di Google Drive...', 'info');
+    try {
+      const res = await apiPost('deBuatTemplateBawaan', { jenis: 'SEMUA' });
+      if (!res.success) throw new Error(res.message);
+      showToast(res.message, 'success');
+      await loadDocEngine(true);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function openDeTemplateModal(tpl = null) {
+    document.getElementById('de-tpl-modal-title').textContent = tpl ? `Edit Template — ${tpl.kode}` : 'Tambah Template Dokumen';
+    document.getElementById('de-tpl-id').value = tpl ? tpl.id : '';
+    document.getElementById('de-tpl-kode').value = tpl ? tpl.kode : 'NVS-PPKS';
+    document.getElementById('de-tpl-nama').value = tpl ? tpl.nama : '';
+    document.getElementById('de-tpl-engine').value = tpl ? tpl.engine : 'docs';
+    document.getElementById('de-tpl-cakupan').value = tpl ? tpl.cakupan : 'SEMUA';
+    document.getElementById('de-tpl-desa').value = tpl ? tpl.desaTarget : '';
+    document.getElementById('de-tpl-fileid').value = tpl ? tpl.fileId : '';
+    document.getElementById('de-tpl-aktif').value = tpl ? tpl.aktif : 'AKTIF';
+    document.getElementById('wrap-de-tpl-desa').classList.toggle('hidden', (tpl ? tpl.cakupan : 'SEMUA') !== 'DESA');
+    openModal('modal-de-template');
+  }
+
+  async function handleDeTemplateSubmit(e) {
+    e.preventDefault();
+    const payload = {
+      id: document.getElementById('de-tpl-id').value,
+      kode: document.getElementById('de-tpl-kode').value.trim(),
+      nama: document.getElementById('de-tpl-nama').value.trim(),
+      engine: document.getElementById('de-tpl-engine').value,
+      cakupan: document.getElementById('de-tpl-cakupan').value,
+      desaTarget: document.getElementById('de-tpl-desa').value,
+      fileId: document.getElementById('de-tpl-fileid').value.trim(),
+      aktif: document.getElementById('de-tpl-aktif').value
+    };
+    closeModal('modal-de-template');
+    showToast('Memindai placeholder template...', 'info');
+    try {
+      const res = await apiPost('deSimpanTemplate', payload);
+      if (!res.success) throw new Error(res.message);
+      showToast(res.message, 'success');
+      await loadDocEngine(true);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  function renderDePejabatTable() {
+    const body = document.getElementById('de-pejabat-table-body');
+    if (!body) return;
+    const rows = AppState.docEngine.pejabat;
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:20px;">Belum ada data pejabat penanda tangan.</td></tr>';
+      return;
+    }
+
+    body.innerHTML = rows.map((p) => `
+      <tr>
+        <td><strong>${escapeHtml(p.nama)}${p.gelar ? ', ' + escapeHtml(p.gelar) : ''}</strong></td>
+        <td>
+          <div>${escapeHtml(p.jabatan)}</div>
+          <div style="font-size:11.5px;color:var(--text-muted);" class="tabular-nums">NIP. ${escapeHtml(p.nip || '-')}</div>
+        </td>
+        <td>${escapeHtml(p.desa || p.cakupan)}</td>
+        <td><span class="badge ${p.aktif === 'AKTIF' ? 'badge-mint' : 'badge-danger'}">${escapeHtml(p.aktif)}</span></td>
+        <td style="text-align:right;">
+          <div style="display:inline-flex;gap:6px;">
+            <button type="button" class="btn-action-icon btn-action-edit" data-de-edit-pj="${escapeHtml(p.id)}" aria-label="Edit Pejabat"><i data-lucide="pencil" style="width:15px;height:15px;"></i></button>
+            <button type="button" class="btn-action-icon btn-action-delete" data-de-del-pj="${escapeHtml(p.id)}" aria-label="Hapus Pejabat"><i data-lucide="trash-2" style="width:15px;height:15px;"></i></button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+
+    body.querySelectorAll('[data-de-edit-pj]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const pj = AppState.docEngine.pejabat.find((x) => x.id === b.getAttribute('data-de-edit-pj'));
+        openDePejabatModal(pj);
+      });
+    });
+
+    body.querySelectorAll('[data-de-del-pj]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const id = b.getAttribute('data-de-del-pj');
+        document.getElementById('confirm-message').textContent = 'Hapus data pejabat penanda tangan ini?';
+        AppState.confirmCallback = async () => {
+          try {
+            const res = await apiPost('deHapusPejabat', { pejabatId: id });
+            if (!res.success) throw new Error(res.message);
+            showToast(res.message, 'success');
+            await loadDocEngine(true);
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        };
+        openModal('modal-confirm');
+      });
+    });
+    refreshIcons();
+  }
+
+  function openDePejabatModal(pj = null) {
+    document.getElementById('de-pj-modal-title').textContent = pj ? `Edit Pejabat — ${pj.nama}` : 'Tambah Pejabat Penanda Tangan';
+    document.getElementById('de-pj-id').value = pj ? pj.id : '';
+    document.getElementById('de-pj-nama').value = pj ? pj.nama : '';
+    document.getElementById('de-pj-gelar').value = pj ? pj.gelar : '';
+    document.getElementById('de-pj-jabatan').value = pj ? pj.jabatan : '';
+    document.getElementById('de-pj-nip').value = pj ? pj.nip : '';
+    document.getElementById('de-pj-cakupan').value = pj ? pj.cakupan : 'KECAMATAN';
+    document.getElementById('de-pj-desa').value = pj ? pj.desa : (AppState.desa[0]?.Nama_Desa || '');
+    document.getElementById('de-pj-email').value = pj ? pj.email : '';
+    document.getElementById('de-pj-pin').value = '';
+    document.getElementById('de-pj-spesimen').value = pj ? pj.spesimenId : '';
+    document.getElementById('de-pj-aktif').value = pj ? pj.aktif : 'AKTIF';
+    document.getElementById('de-pj-pin-hint').textContent = pj ? '(kosongkan jika tetap)' : '(wajib 6 angka)';
+    document.getElementById('wrap-de-pj-desa').classList.toggle('hidden', (pj ? pj.cakupan : 'KECAMATAN') !== 'DESA');
+    openModal('modal-de-pejabat');
+  }
+
+  async function handleDePejabatSubmit(e) {
+    e.preventDefault();
+    const payload = {
+      id: document.getElementById('de-pj-id').value,
+      nama: document.getElementById('de-pj-nama').value.trim(),
+      gelar: document.getElementById('de-pj-gelar').value.trim(),
+      jabatan: document.getElementById('de-pj-jabatan').value.trim(),
+      nip: document.getElementById('de-pj-nip').value.trim(),
+      cakupan: document.getElementById('de-pj-cakupan').value,
+      desa: document.getElementById('de-pj-desa').value,
+      email: document.getElementById('de-pj-email').value.trim(),
+      pin: document.getElementById('de-pj-pin').value.trim(),
+      spesimenId: document.getElementById('de-pj-spesimen').value.trim(),
+      aktif: document.getElementById('de-pj-aktif').value
+    };
+    closeModal('modal-de-pejabat');
+    try {
+      const res = await apiPost('deSimpanPejabat', payload);
+      if (!res.success) throw new Error(res.message);
+      showToast(res.message, 'success');
+      await loadDocEngine(true);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  function openDeSignModal(docId) {
+    const doc = AppState.docEngine.dokumen.find((x) => x.id === docId);
+    if (!doc) return;
+    const signers = (doc.penandatangan || []).filter((s) => s.status !== 'DISETUJUI');
+    if (!signers.length) {
+      showToast('Seluruh slot TTD sudah disetujui. Silakan Terbitkan PDF.', 'info');
+      return;
+    }
+    document.getElementById('de-sign-doc-id').value = doc.id;
+    document.getElementById('de-sign-slot').innerHTML = signers.map((s) =>
+      `<option value="${s.slot}">Slot #${s.slot} — ${escapeHtml(s.nama)} (${escapeHtml(s.jabatan)})</option>`
+    ).join('');
+    document.getElementById('de-sign-pin').value = '';
+    document.getElementById('de-sign-bypass').checked = false;
+    document.getElementById('wrap-de-sign-pin').classList.remove('hidden');
+    document.getElementById('de-sign-catatan').value = '';
+    const isKec = AppState.user && AppState.user.role === 'ADMIN_KECAMATAN';
+    document.getElementById('wrap-de-sign-bypass').classList.toggle('hidden', !isKec);
+    updateDeSignSlotInfo();
+    openModal('modal-de-sign');
+  }
+
+  function updateDeSignSlotInfo() {
+    const docId = document.getElementById('de-sign-doc-id').value;
+    const slotNum = Number(document.getElementById('de-sign-slot').value);
+    const doc = AppState.docEngine.dokumen.find((x) => x.id === docId);
+    const signer = doc ? (doc.penandatangan || []).find((s) => Number(s.slot) === slotNum) : null;
+    const box = document.getElementById('de-sign-pejabat-info');
+    if (box && signer) {
+      box.innerHTML = `<strong>${escapeHtml(signer.nama)}</strong><br>${escapeHtml(signer.jabatan)} &bull; NIP. ${escapeHtml(signer.nip || '-')}`;
+    }
+  }
+
+  async function handleDeSignSubmit(e) {
+    e.preventDefault();
+    const payload = {
+      dokumenId: document.getElementById('de-sign-doc-id').value,
+      slot: Number(document.getElementById('de-sign-slot').value),
+      pin: document.getElementById('de-sign-pin').value.trim(),
+      bypass: document.getElementById('de-sign-bypass').checked,
+      catatan: document.getElementById('de-sign-catatan').value.trim()
+    };
+    closeModal('modal-de-sign');
+    try {
+      const res = await apiPost('deSetujuiTtd', payload);
+      if (!res.success) throw new Error(res.message);
+      showToast(res.message, 'success');
+      await loadDocEngine(true);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  function openDocVerifyModal(prefillCode = '') {
+    document.getElementById('de-verify-code').value = prefillCode;
+    document.getElementById('de-verify-result').innerHTML = prefillCode
+      ? 'Memverifikasi kode dokumen...'
+      : 'Masukkan kode verifikasi dari QR Code dokumen untuk memeriksa keaslian dan integritas PDF.';
+    openModal('modal-de-verify');
+    if (prefillCode) {
+      runDocVerification(prefillCode);
+    }
+  }
+
+  async function handleDeVerifySubmit(e) {
+    e.preventDefault();
+    const code = document.getElementById('de-verify-code').value.trim();
+    if (code) await runDocVerification(code);
+  }
+
+  async function runDocVerification(code) {
+    const box = document.getElementById('de-verify-result');
+    if (!box) return;
+    box.innerHTML = 'Menghubungi server verifikasi...';
+    try {
+      const res = await apiPost('deVerifyDoc', { code });
+      const d = res.data || {};
+      if (!d.id) {
+        box.innerHTML = `<span class="badge badge-danger">TIDAK VALID</span><div style="margin-top:8px;">${escapeHtml(d.message || 'Kode verifikasi tidak ditemukan.')}</div>`;
+        return;
+      }
+      const badge = d.valid ? '<span class="badge badge-mint">DOKUMEN RESMI TERVERIFIKASI</span>' : '<span class="badge badge-danger">TIDAK VALID / DITARIK</span>';
+      const signHtml = (d.penandatangan || []).map((s) =>
+        `<div>&bull; <strong>${escapeHtml(s.nama)}</strong> (${escapeHtml(s.jabatan)}) — ${escapeHtml(s.metode || s.status)}</div>`
+      ).join('') || '<div>-</div>';
+
+      box.innerHTML = `
+        ${badge}
+        <div style="margin-top:10px;display:grid;gap:4px;">
+          <div><strong>Nomor Surat:</strong> ${escapeHtml(d.nomor)}</div>
+          <div><strong>Dokumen:</strong> ${escapeHtml(d.namaTemplate)}</div>
+          <div><strong>Wilayah:</strong> ${escapeHtml(d.wilayah)}</div>
+          <div><strong>Status:</strong> ${escapeHtml(d.status)} &bull; <strong>Terbit:</strong> ${escapeHtml(d.terbit ? new Date(d.terbit).toLocaleString('id-ID') : '-')}</div>
+          <div><strong>Hash PDF (SHA-256):</strong> <code style="font-size:11px;word-break:break-all;">${escapeHtml(d.hashPdf || '-')}</code></div>
+          <div><strong>HMAC Valid:</strong> ${d.hmacValid ? 'Ya (Tervalidasi)' : 'Tidak'}</div>
+          <div style="margin-top:4px;"><strong>Penanda Tangan:</strong>${signHtml}</div>
+          ${d.pdfUrl ? `<div style="margin-top:8px;"><a href="${escapeHtml(d.pdfUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="color:#fff;">Lihat PDF Resmi</a></div>` : ''}
+        </div>
+      `;
+    } catch (err) {
+      box.innerHTML = `<span class="badge badge-danger">GALAT</span><div style="margin-top:8px;">${escapeHtml(err.message)}</div>`;
+    }
   }
 
   // ==========================================================================
