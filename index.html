@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 
   <!-- Design System -->
-  <link rel="stylesheet" href="css/style.css?v=20261208a" />
+  <link rel="stylesheet" href="css/style.css?v=20261208b" />
 </head>
 <body>
   <!-- ======================================================================
@@ -532,18 +532,6 @@
               <p class="page-subtitle">NIK disembunyikan dari tampilan &amp; hasil unduhan demi perlindungan privasi kependudukan</p>
             </div>
             <div class="data-export-actions">
-              <button type="button" class="btn btn-export-excel" data-export="xlsx">
-                <i data-lucide="file-spreadsheet" style="width:16px;height:16px;"></i>
-                <span>Excel (.xlsx)</span>
-              </button>
-              <button type="button" class="btn btn-outline" data-export="csv">
-                <i data-lucide="file-text" style="width:16px;height:16px;"></i>
-                <span>CSV</span>
-              </button>
-              <button type="button" class="btn btn-export-pdf" data-export="pdf">
-                <i data-lucide="file-down" style="width:16px;height:16px;"></i>
-                <span>Unduh PDF</span>
-              </button>
               <button type="button" id="btn-add-ppks" class="btn btn-primary">
                 <i data-lucide="plus" style="width:16px;height:16px;"></i>
                 <span>Tambah Data</span>
@@ -983,13 +971,9 @@
             <div>
               <div class="page-eyebrow">GAS Doc Engine &bull; <span id="doc-eyebrow-scope">Kecamatan Mataraman</span></div>
               <h1 class="page-title">Cetak Laporan &amp; Template Dokumen Resmi</h1>
-              <p class="page-subtitle">Cetak laporan resmi sesuai format template desa masing-masing atau tingkat Kecamatan ber-QR &amp; TTD pejabat.</p>
+              <p class="page-subtitle">Cetak laporan resmi sesuai format template desa masing-masing atau tingkat Kecamatan lengkap dengan TTD pejabat.</p>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;">
-              <button type="button" id="btn-doc-open-verify" class="btn btn-outline btn-sm">
-                <i data-lucide="qr-code" style="width:15px;height:15px;"></i>
-                <span>Verifikasi QR</span>
-              </button>
               <button type="button" id="btn-doc-refresh" class="btn btn-soft btn-sm">
                 <i data-lucide="refresh-cw" style="width:15px;height:15px;"></i>
                 <span>Sinkron Doc Engine</span>
@@ -1065,7 +1049,7 @@
           <!-- Panel 2: Arsip & Riwayat Dokumen -->
           <div id="doc-panel-arsip" class="hidden">
             <div class="toolbar-card">
-              <div style="display:flex;flex-wrap:wrap;gap:10px;flex:1;">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;flex:1;">
                 <select id="doc-filter-status" class="form-control" style="width:auto;min-width:170px;" aria-label="Filter Status Dokumen">
                   <option value="">Semua Status</option>
                   <option value="DRAF">DRAF</option>
@@ -1073,9 +1057,9 @@
                   <option value="TERBIT">TERBIT (Beku &amp; Resmi)</option>
                   <option value="DITARIK">DITARIK</option>
                 </select>
-                <div class="search-input-wrap" style="min-width:220px;">
-                  <i data-lucide="search" class="search-icon"></i>
-                  <input id="doc-search" type="search" class="form-control" placeholder="Cari nomor, template, desa, kode QR..." />
+                <div class="search-box" style="max-width:340px;">
+                  <i data-lucide="search"></i>
+                  <input id="doc-search" type="search" class="search-input" placeholder="Cari nomor, template, atau desa..." aria-label="Cari arsip dokumen" />
                 </div>
               </div>
             </div>
@@ -1088,7 +1072,6 @@
                       <th>Nomor / ID</th>
                       <th>Template &amp; Wilayah</th>
                       <th>Status &amp; TTD</th>
-                      <th>Verifikasi QR</th>
                       <th style="text-align:right;">Aksi</th>
                     </tr>
                   </thead>
@@ -1730,30 +1713,6 @@
     </div>
   </div>
 
-  <!-- Doc Engine: Verifikasi Publik QR Modal -->
-  <div id="modal-de-verify" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="de-verify-title">
-    <div class="modal-panel">
-      <div class="modal-header">
-        <h2 class="card-title" id="de-verify-title">Verifikasi Keaslian Dokumen Resmi (HMAC SHA-256)</h2>
-        <button type="button" class="btn-icon" data-close-modal="modal-de-verify" aria-label="Tutup">
-          <i data-lucide="x" style="width:18px;height:18px;"></i>
-        </button>
-      </div>
-      <form id="de-verify-form">
-        <div class="modal-body">
-          <div style="display:flex;gap:8px;margin-bottom:14px;">
-            <input id="de-verify-code" type="text" class="form-control tabular-nums" placeholder="Masukkan 20 karakter Kode Verifikasi QR..." required />
-            <button type="submit" class="btn btn-primary">Cek</button>
-          </div>
-          <div id="de-verify-result" class="de-verify-box">Masukkan kode verifikasi dari QR Code dokumen untuk memeriksa keaslian dan integritas PDF.</div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline" data-close-modal="modal-de-verify">Tutup</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
@@ -1768,6 +1727,6 @@
 
   <!-- App Config & Logic -->
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=20261208a"></script>
+  <script src="js/app.js?v=20261208b"></script>
 </body>
 </html>

@@ -96,10 +96,6 @@
     bindEvents();
     refreshIcons();
     restoreSessionOrLoadPublic();
-    const verifyCode = new URLSearchParams(window.location.search).get('verify');
-    if (verifyCode) {
-      openDocVerifyModal(verifyCode);
-    }
   });
 
   function refreshIcons() {
@@ -514,7 +510,6 @@
       btn.addEventListener('click', () => switchDocEngineTab(btn.getAttribute('data-doc-tab')));
     });
     document.getElementById('btn-doc-refresh').addEventListener('click', () => loadDocEngine(true));
-    document.getElementById('btn-doc-open-verify').addEventListener('click', () => openDocVerifyModal(''));
     document.getElementById('doc-select-wilayah').addEventListener('change', () => {
       renderDocWilayahSummary();
       renderDocSignerSlots();
@@ -547,7 +542,6 @@
       document.getElementById('wrap-de-sign-pin').classList.toggle('hidden', e.target.checked);
     });
     document.getElementById('de-sign-form').addEventListener('submit', handleDeSignSubmit);
-    document.getElementById('de-verify-form').addEventListener('submit', handleDeVerifySubmit);
 
     document.querySelectorAll('[data-copy-target]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2891,7 +2885,7 @@
   }
 
   // ==========================================================================
-  // GAS DOC ENGINE (Template Scanner, Form Builder, TTD PIN & Verifikasi QR)
+  // GAS DOC ENGINE (Template Scanner, Form Builder & TTD PIN)
   // ==========================================================================
   async function loadDocEngine(force = false) {
     if (!AppState.token) return;
@@ -3157,12 +3151,12 @@
     const rows = AppState.docEngine.dokumen.filter((d) => {
       if (statusFilter && d.status !== statusFilter) return false;
       const tpl = tplMap.get(d.templateId);
-      const hay = `${d.id} ${d.nomor} ${d.desa} ${d.kodeVerifikasi} ${tpl ? tpl.nama : ''}`.toLowerCase();
+      const hay = `${d.id} ${d.nomor} ${d.desa} ${tpl ? tpl.nama : ''}`.toLowerCase();
       return !q || hay.includes(q);
     });
 
     if (!rows.length) {
-      body.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px;">Belum ada arsip dokumen yang cocok.</td></tr>';
+      body.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:24px;">Belum ada arsip dokumen yang cocok.</td></tr>';
       return;
     }
 
@@ -3190,11 +3184,9 @@
         if (d.berkas?.pdfUrl) {
           actions += `<a href="${escapeHtml(d.berkas.pdfUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="color:#fff;">Buka PDF</a>`;
         }
-        if (d.kodeVerifikasi) {
-          actions += `<button type="button" class="btn btn-soft btn-sm" data-de-check-qr="${escapeHtml(d.kodeVerifikasi)}">Cek QR</button>`;
-        }
         actions += `<button type="button" class="btn btn-outline btn-sm" data-de-retract-doc="${escapeHtml(d.id)}">Tarik ke Draf</button>`;
       }
+      actions += `<button type="button" class="btn btn-danger-soft btn-sm" data-de-del-doc="${escapeHtml(d.id)}"><i data-lucide="trash-2" style="width:14px;height:14px;"></i><span>Hapus</span></button>`;
 
       return `
         <tr>
@@ -3209,11 +3201,6 @@
           <td>
             <span class="badge ${statusBadge}">${escapeHtml(d.status)}</span>
             <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${signerSummary}</div>
-          </td>
-          <td>
-            ${d.kodeVerifikasi
-              ? `<code style="font-size:11.5px;">${escapeHtml(d.kodeVerifikasi)}</code>`
-              : '<span style="font-size:12px;color:var(--text-muted);">-</span>'}
           </td>
           <td style="text-align:right;">
             <div style="display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;">${actions}</div>
@@ -3245,7 +3232,7 @@
       b.addEventListener('click', async () => {
         const docId = b.getAttribute('data-de-publish-doc');
         b.disabled = true;
-        showToast('Menerbitkan dokumen resmi PDF ber-QR...', 'info');
+        showToast('Menerbitkan dokumen resmi PDF...', 'info');
         try {
           const res = await apiPost('deTerbitkanDokumen', {
             dokumenId: docId,
@@ -3263,10 +3250,6 @@
       });
     });
 
-    body.querySelectorAll('[data-de-check-qr]').forEach((b) => {
-      b.addEventListener('click', () => openDocVerifyModal(b.getAttribute('data-de-check-qr')));
-    });
-
     body.querySelectorAll('[data-de-retract-doc]').forEach((b) => {
       b.addEventListener('click', () => {
         const docId = b.getAttribute('data-de-retract-doc');
@@ -3274,6 +3257,26 @@
         AppState.confirmCallback = async () => {
           try {
             const res = await apiPost('deTarikKeDraf', { dokumenId: docId });
+            if (!res.success) throw new Error(res.message);
+            showToast(res.message, 'success');
+            await loadDocEngine(true);
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        };
+        openModal('modal-confirm');
+      });
+    });
+
+    body.querySelectorAll('[data-de-del-doc]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const docId = b.getAttribute('data-de-del-doc');
+        const doc = AppState.docEngine.dokumen.find((x) => x.id === docId);
+        const label = doc && doc.nomor && doc.nomor !== '-' ? doc.nomor : docId;
+        document.getElementById('confirm-message').textContent = `Hapus permanen laporan "${label}"? File PDF terkait di Drive juga akan dipindahkan ke sampah.`;
+        AppState.confirmCallback = async () => {
+          try {
+            const res = await apiPost('deHapusDokumen', { dokumenId: docId });
             if (!res.success) throw new Error(res.message);
             showToast(res.message, 'success');
             await loadDocEngine(true);
@@ -3564,57 +3567,6 @@
       await loadDocEngine(true);
     } catch (err) {
       showToast(err.message, 'error');
-    }
-  }
-
-  function openDocVerifyModal(prefillCode = '') {
-    document.getElementById('de-verify-code').value = prefillCode;
-    document.getElementById('de-verify-result').innerHTML = prefillCode
-      ? 'Memverifikasi kode dokumen...'
-      : 'Masukkan kode verifikasi dari QR Code dokumen untuk memeriksa keaslian dan integritas PDF.';
-    openModal('modal-de-verify');
-    if (prefillCode) {
-      runDocVerification(prefillCode);
-    }
-  }
-
-  async function handleDeVerifySubmit(e) {
-    e.preventDefault();
-    const code = document.getElementById('de-verify-code').value.trim();
-    if (code) await runDocVerification(code);
-  }
-
-  async function runDocVerification(code) {
-    const box = document.getElementById('de-verify-result');
-    if (!box) return;
-    box.innerHTML = 'Menghubungi server verifikasi...';
-    try {
-      const res = await apiPost('deVerifyDoc', { code });
-      const d = res.data || {};
-      if (!d.id) {
-        box.innerHTML = `<span class="badge badge-danger">TIDAK VALID</span><div style="margin-top:8px;">${escapeHtml(d.message || 'Kode verifikasi tidak ditemukan.')}</div>`;
-        return;
-      }
-      const badge = d.valid ? '<span class="badge badge-mint">DOKUMEN RESMI TERVERIFIKASI</span>' : '<span class="badge badge-danger">TIDAK VALID / DITARIK</span>';
-      const signHtml = (d.penandatangan || []).map((s) =>
-        `<div>&bull; <strong>${escapeHtml(s.nama)}</strong> (${escapeHtml(s.jabatan)}) — ${escapeHtml(s.metode || s.status)}</div>`
-      ).join('') || '<div>-</div>';
-
-      box.innerHTML = `
-        ${badge}
-        <div style="margin-top:10px;display:grid;gap:4px;">
-          <div><strong>Nomor Surat:</strong> ${escapeHtml(d.nomor)}</div>
-          <div><strong>Dokumen:</strong> ${escapeHtml(d.namaTemplate)}</div>
-          <div><strong>Wilayah:</strong> ${escapeHtml(d.wilayah)}</div>
-          <div><strong>Status:</strong> ${escapeHtml(d.status)} &bull; <strong>Terbit:</strong> ${escapeHtml(d.terbit ? new Date(d.terbit).toLocaleString('id-ID') : '-')}</div>
-          <div><strong>Hash PDF (SHA-256):</strong> <code style="font-size:11px;word-break:break-all;">${escapeHtml(d.hashPdf || '-')}</code></div>
-          <div><strong>HMAC Valid:</strong> ${d.hmacValid ? 'Ya (Tervalidasi)' : 'Tidak'}</div>
-          <div style="margin-top:4px;"><strong>Penanda Tangan:</strong>${signHtml}</div>
-          ${d.pdfUrl ? `<div style="margin-top:8px;"><a href="${escapeHtml(d.pdfUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="color:#fff;">Lihat PDF Resmi</a></div>` : ''}
-        </div>
-      `;
-    } catch (err) {
-      box.innerHTML = `<span class="badge badge-danger">GALAT</span><div style="margin-top:8px;">${escapeHtml(err.message)}</div>`;
     }
   }
 
