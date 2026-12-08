@@ -72,7 +72,8 @@
       tab: 'BUAT',
       templates: [],
       pejabat: [],
-      dokumen: []
+      dokumen: [],
+      kopDesa: []
     }
   };
 
@@ -511,9 +512,31 @@
     });
     document.getElementById('btn-doc-refresh').addEventListener('click', () => loadDocEngine(true));
     document.getElementById('doc-select-wilayah').addEventListener('change', () => {
+      document.getElementById('doc-kop-editor')?.classList.add('hidden');
       renderDocWilayahSummary();
+      renderDocKopPreview();
       renderDocSignerSlots();
     });
+    document.getElementById('doc-select-kelompok')?.addEventListener('change', () => {
+      populateFilterJenisDropdown('doc-select-kelompok', 'doc-select-jenis', 'Semua 26 Jenis PPKS');
+      renderDocWilayahSummary();
+    });
+    document.getElementById('doc-select-jenis')?.addEventListener('change', renderDocWilayahSummary);
+    document.getElementById('btn-doc-edit-kop')?.addEventListener('click', () => {
+      const editor = document.getElementById('doc-kop-editor');
+      const sel = document.getElementById('doc-select-wilayah');
+      const wilayah = sel?.value || (AppState.user?.role === 'ADMIN_DESA' ? AppState.user.desaBinaan : 'Kecamatan Mataraman');
+      const kop = getResolvedKopForWilayah(wilayah);
+      const alamatEl = document.getElementById('doc-kop-alamat');
+      const kontakEl = document.getElementById('doc-kop-kontak');
+      if (alamatEl) alamatEl.value = kop.alamat || '';
+      if (kontakEl) kontakEl.value = kop.kontak || '';
+      editor?.classList.toggle('hidden');
+    });
+    document.getElementById('btn-doc-cancel-kop')?.addEventListener('click', () => {
+      document.getElementById('doc-kop-editor')?.classList.add('hidden');
+    });
+    document.getElementById('btn-doc-save-kop')?.addEventListener('click', handleDocSaveKop);
     document.getElementById('doc-select-template').addEventListener('change', () => {
       renderDocDynamicForm();
       renderDocSignerSlots();
@@ -972,7 +995,7 @@
     });
 
     // Kelompok PPKS selectors
-    ['data-filter-kelompok', 'map-filter-kelompok', 'inp-kelompok'].forEach((id) => {
+    ['data-filter-kelompok', 'map-filter-kelompok', 'inp-kelompok', 'doc-select-kelompok'].forEach((id) => {
       const sel = document.getElementById(id);
       if (!sel) return;
       const prev = sel.value;
@@ -984,6 +1007,7 @@
 
     populateFilterJenisDropdown('data-filter-kelompok', 'data-filter-jenis', 'Semua 26 Jenis');
     populateFilterJenisDropdown('map-filter-kelompok', 'map-filter-jenis', 'Semua 26 Jenis PPKS');
+    populateFilterJenisDropdown('doc-select-kelompok', 'doc-select-jenis', 'Semua 26 Jenis PPKS');
 
     // Program Bantuan selectors & checkboxes
     const bantuanItems = getActiveRefs('BANTUAN').map((r) => r.Nama_Item);
@@ -2901,6 +2925,7 @@
       AppState.docEngine.templates = Array.isArray(d.templates) ? d.templates : [];
       AppState.docEngine.pejabat = Array.isArray(d.pejabat) ? d.pejabat : [];
       AppState.docEngine.dokumen = Array.isArray(d.dokumen) ? d.dokumen : [];
+      AppState.docEngine.kopDesa = Array.isArray(d.kopDesa) ? d.kopDesa : [];
       AppState.docEngine.loaded = true;
       renderDocEngineAll();
       if (force) showToast('Data GAS Doc Engine disinkronkan.', 'success');
@@ -2927,6 +2952,7 @@
     document.getElementById('doc-count-arsip').textContent = AppState.docEngine.dokumen.length.toLocaleString('id-ID');
     renderDocTemplateSelect();
     renderDocWilayahSummary();
+    renderDocKopPreview();
     renderDocDynamicForm();
     renderDocSignerSlots();
     renderDocArsipTable();
@@ -2939,8 +2965,121 @@
 
   function getDocWilayahList(wilayah) {
     const target = String(wilayah || '').trim();
-    if (!target || target === 'Kecamatan Mataraman') return AppState.ppks || [];
-    return (AppState.ppks || []).filter((r) => String(r.desa || '').trim() === target);
+    let list = (!target || target === 'Kecamatan Mataraman')
+      ? (AppState.ppks || [])
+      : (AppState.ppks || []).filter((r) => String(r.desa || '').trim() === target);
+    const fKelompok = document.getElementById('doc-select-kelompok')?.value || '';
+    const fJenis = document.getElementById('doc-select-jenis')?.value || '';
+    if (fKelompok) {
+      list = list.filter((r) => String(r.kelompokPpks || '').trim() === fKelompok);
+    }
+    if (fJenis) {
+      list = list.filter((r) => String(r.jenisPpks || '').trim() === fJenis);
+    }
+    return list;
+  }
+
+  function getDefaultKopForWilayah(wilayah) {
+    const target = String(wilayah || '').trim() || 'Kecamatan Mataraman';
+    if (target === 'Kecamatan Mataraman') {
+      return {
+        wilayah: target,
+        baris1: 'PEMERINTAH KABUPATEN BANJAR',
+        baris2: 'KECAMATAN MATARAMAN',
+        baris3: '',
+        alamat: 'Alamat : Jl. Ahmad Yani Km. 58,8 Mataraman, Kabupaten Banjar Kode Pos 70672',
+        kontak: 'Email: kec.mataraman@banjarkab.go.id   Website: https://kec.mataraman.banjarkab.go.id'
+      };
+    }
+    const alamatDefault = target === 'Pematang Danau'
+      ? 'Alamat : Jl. Padat Karya Desa Pematang Danau RT. 03/RW. 01 Kec. Mataraman Kab. Banjar KP 70672'
+      : `Alamat : Jl. Utama Desa ${target} Kec. Mataraman Kab. Banjar KP 70672`;
+    return {
+      wilayah: target,
+      baris1: 'PEMERINTAH KABUPATEN BANJAR',
+      baris2: 'KECAMATAN MATARAMAN',
+      baris3: `DESA ${target.toUpperCase()}`,
+      alamat: alamatDefault,
+      kontak: ''
+    };
+  }
+
+  function getResolvedKopForWilayah(wilayah) {
+    const target = String(wilayah || '').trim() || 'Kecamatan Mataraman';
+    const def = getDefaultKopForWilayah(target);
+    const match = (AppState.docEngine.kopDesa || []).find(
+      (k) => String(k.wilayah || '').trim().toLowerCase() === target.toLowerCase()
+    );
+    if (!match) return def;
+    return {
+      wilayah: target,
+      baris1: match.baris1 || def.baris1,
+      baris2: match.baris2 || def.baris2,
+      baris3: target === 'Kecamatan Mataraman' ? '' : (match.baris3 || def.baris3),
+      alamat: match.alamat || def.alamat,
+      kontak: match.kontak || ''
+    };
+  }
+
+  function renderDocKopPreview() {
+    const box = document.getElementById('doc-kop-render');
+    const sel = document.getElementById('doc-select-wilayah');
+    if (!box || !sel) return;
+    const wilayah = sel.value || (AppState.user?.role === 'ADMIN_DESA' ? AppState.user.desaBinaan : 'Kecamatan Mataraman');
+    const kop = getResolvedKopForWilayah(wilayah);
+    const isDesa = Boolean(kop.baris3);
+
+    box.innerHTML = `
+      <img src="assets/logo-banjar.svg" alt="Lambang Kabupaten Banjar" class="de-kop-logo" />
+      <div class="de-kop-lines">
+        <div class="de-kop-b1">${escapeHtml(kop.baris1)}</div>
+        <div class="de-kop-b2 ${isDesa ? 'is-desa' : ''}">${escapeHtml(kop.baris2)}</div>
+        ${isDesa ? `<div class="de-kop-b3">${escapeHtml(kop.baris3)}</div>` : ''}
+        <div class="de-kop-alamat ${isDesa ? 'is-italic' : ''}">${escapeHtml(kop.alamat)}</div>
+        ${kop.kontak ? `<div class="de-kop-kontak">${escapeHtml(kop.kontak)}</div>` : ''}
+      </div>
+    `;
+  }
+
+  async function handleDocSaveKop() {
+    const sel = document.getElementById('doc-select-wilayah');
+    const wilayah = sel?.value || (AppState.user?.role === 'ADMIN_DESA' ? AppState.user.desaBinaan : 'Kecamatan Mataraman');
+    const alamat = (document.getElementById('doc-kop-alamat')?.value || '').trim();
+    const kontak = (document.getElementById('doc-kop-kontak')?.value || '').trim();
+    if (!alamat) {
+      showToast('Alamat kantor / jalan pada Kop Surat wajib diisi.', 'warning');
+      return;
+    }
+
+    const btn = document.getElementById('btn-doc-save-kop');
+    if (btn) btn.disabled = true;
+    try {
+      const def = getDefaultKopForWilayah(wilayah);
+      const res = await apiPost('deSimpanKop', {
+        wilayah,
+        baris1: def.baris1,
+        baris2: def.baris2,
+        baris3: def.baris3,
+        alamat,
+        kontak
+      });
+      if (!res.success) throw new Error(res.message);
+      const idx = (AppState.docEngine.kopDesa || []).findIndex(
+        (k) => String(k.wilayah || '').trim().toLowerCase() === wilayah.toLowerCase()
+      );
+      if (idx >= 0) {
+        AppState.docEngine.kopDesa[idx] = res.data;
+      } else {
+        AppState.docEngine.kopDesa.push(res.data);
+      }
+      renderDocKopPreview();
+      document.getElementById('doc-kop-editor')?.classList.add('hidden');
+      showToast(res.message || 'Alamat Kop Surat berhasil disimpan.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Gagal menyimpan alamat Kop Surat.', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   function renderDocWilayahSummary() {
@@ -2948,6 +3087,11 @@
     const sel = document.getElementById('doc-select-wilayah');
     if (!el || !sel) return;
     const wilayah = sel.value || (AppState.user?.role === 'ADMIN_DESA' ? AppState.user.desaBinaan : 'Kecamatan Mataraman');
+    const fKelompok = document.getElementById('doc-select-kelompok')?.value || '';
+    const fJenis = document.getElementById('doc-select-jenis')?.value || '';
+    const filterBadge = fJenis
+      ? ` &bull; Filter: <strong>${escapeHtml(fJenis)}</strong>`
+      : (fKelompok ? ` &bull; Filter: <strong>${escapeHtml(fKelompok)}</strong>` : ' &bull; Semua Jenis PPKS');
     const list = getDocWilayahList(wilayah);
     const anak = list.filter((r) => r.kelompokPpks === 'Kelompok Anak').length;
     const lansia = list.filter((r) => r.kelompokPpks === 'Kelompok Lanjut Usia & Disabilitas').length;
@@ -2956,14 +3100,14 @@
     const mapped = list.filter((r) => parseCoord(r.latitude) != null && parseCoord(r.longitude) != null).length;
 
     el.innerHTML = `
-      <strong>Data Otomatis Wilayah (${escapeHtml(wilayah)}):</strong>
+      <strong>Data Otomatis Wilayah (${escapeHtml(wilayah)})${filterBadge}:</strong>
       Total <strong>${list.length.toLocaleString('id-ID')}</strong> warga PPKS &bull;
       Anak: <strong>${anak}</strong> &bull;
       Lansia &amp; Dis.: <strong>${lansia}</strong> &bull;
       Ketunaan: <strong>${ketunaan}</strong> &bull;
       Rentan: <strong>${rentan}</strong> &bull;
       Terpetakan GPS: <strong>${mapped}</strong>
-      <div style="font-size:11.5px;color:var(--text-muted);margin-top:3px;">Daftar PPKS wilayah ini otomatis mengisi tabel <code>{{ #DAFTAR_PPKS }}</code> (tanpa NIK mentah).</div>
+      <div style="font-size:11.5px;color:var(--text-muted);margin-top:3px;">Daftar PPKS &amp; Kop Surat wilayah ini otomatis mengisi tabel <code>{{ #DAFTAR_PPKS }}</code> (tanpa NIK mentah).</div>
     `;
   }
 
@@ -3060,7 +3204,13 @@
   function resetDocGenerateForm() {
     document.getElementById('doc-edit-id').value = '';
     document.getElementById('doc-form-title').textContent = 'Formulir Dokumen & Laporan Wilayah';
+    const kelEl = document.getElementById('doc-select-kelompok');
+    if (kelEl) kelEl.value = '';
+    populateFilterJenisDropdown('doc-select-kelompok', 'doc-select-jenis', 'Semua 26 Jenis PPKS');
+    const jenEl = document.getElementById('doc-select-jenis');
+    if (jenEl) jenEl.value = '';
     renderDocWilayahSummary();
+    renderDocKopPreview();
     renderDocDynamicForm();
     renderDocSignerSlots();
   }
@@ -3073,7 +3223,10 @@
       return;
     }
 
-    const dataIsian = {};
+    const dataIsian = {
+      _FILTER_KELOMPOK: document.getElementById('doc-select-kelompok')?.value || '',
+      _FILTER_JENIS: document.getElementById('doc-select-jenis')?.value || ''
+    };
     document.querySelectorAll('[data-de-field]').forEach((el) => {
       dataIsian[el.getAttribute('data-de-field')] = el.value.trim();
     });
@@ -3196,7 +3349,7 @@
           </td>
           <td>
             <strong>${escapeHtml(tpl ? tpl.nama : d.templateId)}</strong>
-            <div style="font-size:12px;color:var(--text-secondary);">Wilayah: ${escapeHtml(d.desa)}</div>
+            <div style="font-size:12px;color:var(--text-secondary);">Wilayah: ${escapeHtml(d.desa)}${(d.dataIsian?._FILTER_JENIS || d.dataIsian?._FILTER_KELOMPOK) ? ` &bull; ${escapeHtml(d.dataIsian._FILTER_JENIS || d.dataIsian._FILTER_KELOMPOK)}` : ''}</div>
           </td>
           <td>
             <span class="badge ${statusBadge}">${escapeHtml(d.status)}</span>
@@ -3217,7 +3370,13 @@
         document.getElementById('doc-form-title').textContent = `Edit Draf Dokumen — ${doc.id}`;
         document.getElementById('doc-select-wilayah').value = doc.desa;
         document.getElementById('doc-select-template').value = doc.templateId;
+        const kelEl = document.getElementById('doc-select-kelompok');
+        if (kelEl) kelEl.value = doc.dataIsian?._FILTER_KELOMPOK || '';
+        populateFilterJenisDropdown('doc-select-kelompok', 'doc-select-jenis', 'Semua 26 Jenis PPKS');
+        const jenEl = document.getElementById('doc-select-jenis');
+        if (jenEl) jenEl.value = doc.dataIsian?._FILTER_JENIS || '';
         renderDocWilayahSummary();
+        renderDocKopPreview();
         renderDocDynamicForm(doc.dataIsian || {});
         renderDocSignerSlots(doc.penandatangan || []);
         switchDocEngineTab('BUAT');

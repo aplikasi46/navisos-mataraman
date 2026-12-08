@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 116" width="100" height="116" aria-label="Logo Kabupaten Banjar">
+  <path d="M8 6 H92 V64 C92 92 50 110 50 110 C50 110 8 92 8 64 Z" fill="#67c3f3" stroke="#1e293b" stroke-width="4"/>
+  <path d="M8 6 H92 V24 H8 Z" fill="#facc15" stroke="#1e293b" stroke-width="3"/>
+  <rect x="11" y="9" width="78" height="12" fill="#0284c7" rx="2"/>
+  <text x="50" y="18" text-anchor="middle" font-family="Arial,sans-serif" font-size="9.5" font-weight="700" fill="#ffffff" letter-spacing="1.2">BANJAR</text>
+  <polygon points="50,27 53,35 61,35 55,40 57,48 50,43 43,48 45,40 39,35 47,35" fill="#fde047" stroke="#92400e" stroke-width="1"/>
+  <polygon points="50,52 60,62 50,72 40,62" fill="#f8fafc" stroke="#334155" stroke-width="1.8"/>
+  <path d="M22 72 Q50 96 78 72 L78 82 Q50 102 22 82 Z" fill="#dc2626"/>
+  <path d="M18 32 C13 46 15 62 24 74" fill="none" stroke="#15803d" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M82 32 C87 46 85 62 76 74" fill="none" stroke="#eab308" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M22 80 Q50 92 78 80 L76 88 Q50 99 24 88 Z" fill="#ffffff" stroke="#1e293b" stroke-width="1.2"/>
+  <text x="50" y="87" text-anchor="middle" font-family="Arial,sans-serif" font-size="6.5" font-weight="700" fill="#1e293b" letter-spacing="0.6">BARAKAT</text>
+</svg>

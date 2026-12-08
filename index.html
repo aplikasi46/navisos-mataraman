@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 
   <!-- Design System -->
-  <link rel="stylesheet" href="css/style.css?v=20261208b" />
+  <link rel="stylesheet" href="css/style.css?v=20261208c" />
 </head>
 <body>
   <!-- ======================================================================
@@ -1020,8 +1020,46 @@
                   </div>
                 </div>
 
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label class="form-label" for="doc-select-kelompok">Filter Kelompok PPKS</label>
+                    <select id="doc-select-kelompok" class="form-control"></select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="doc-select-jenis">Filter Jenis PPKS (Per Jenis)</label>
+                    <select id="doc-select-jenis" class="form-control"></select>
+                  </div>
+                </div>
+
                 <div class="de-summary-strip" id="doc-wilayah-preview">
                   Memuat ringkasan data PPKS wilayah...
+                </div>
+
+                <div class="de-kop-card" id="doc-kop-preview-card">
+                  <div class="de-kop-card-head">
+                    <div>
+                      <strong style="font-size:13px;">Kop Surat Otomatis Wilayah</strong>
+                      <div style="font-size:11.5px;color:var(--text-secondary);">Berubah otomatis saat Desa atau Kecamatan dipilih</div>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-doc-edit-kop">
+                      <i data-lucide="map-pin" style="width:14px;height:14px;"></i> Ubah Alamat Jalan
+                    </button>
+                  </div>
+                  <div class="de-kop-preview" id="doc-kop-render"></div>
+                  <div class="de-kop-editor hidden" id="doc-kop-editor">
+                    <div class="form-group" style="margin-bottom:10px;">
+                      <label class="form-label" for="doc-kop-alamat">Alamat Lengkap Kantor / Jalan Desa</label>
+                      <input type="text" id="doc-kop-alamat" class="form-control" placeholder="Alamat : Jl. ... RT. .../RW. ... Kec. Mataraman Kab. Banjar KP 70672" />
+                    </div>
+                    <div class="form-group" style="margin-bottom:10px;">
+                      <label class="form-label" for="doc-kop-kontak">Email / Website / Kontak (Opsional)</label>
+                      <input type="text" id="doc-kop-kontak" class="form-control" placeholder="Kosongkan jika tidak dicantumkan pada Kop Desa" />
+                    </div>
+                    <div style="display:flex;justify-content:flex-end;gap:8px;">
+                      <button type="button" class="btn btn-ghost btn-sm" id="btn-doc-cancel-kop">Batal</button>
+                      <button type="button" class="btn btn-primary btn-sm" id="btn-doc-save-kop">Simpan Alamat Kop</button>
+                    </div>
+                  </div>
                 </div>
 
                 <div id="doc-dynamic-fields" class="de-dynamic-grid"></div>
@@ -1727,6 +1765,6 @@
 
   <!-- App Config & Logic -->
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=20261208b"></script>
+  <script src="js/app.js?v=20261208c"></script>
 </body>
 </html>
