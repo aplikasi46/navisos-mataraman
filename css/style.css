@@ -3229,3 +3229,71 @@ html[data-theme="dark"] .btn-rute-maps:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+   Instant Reload Guard (Zero Login Flash & Direct Active Menu Paint)
+   ============================================================================ */
+html.is-boot-restoring #view-login {
+  display: none !important;
+}
+
+html.is-boot-restoring #view-app.hidden {
+  display: flex !important;
+}
+
+html.is-boot-restoring[data-boot-role="ADMIN_DESA"] [data-kecamatan-only="true"],
+html.is-boot-restoring[data-boot-role="TAMU"] [data-kecamatan-only="true"],
+html.is-boot-restoring[data-boot-role="TAMU"] [data-no-tamu="true"] {
+  display: none !important;
+}
+
+html.is-boot-restoring .spa-section.active {
+  display: none;
+}
+
+html.is-boot-restoring[data-boot-section="dashboard"] #section-dashboard,
+html.is-boot-restoring[data-boot-section="peta"] #section-peta,
+html.is-boot-restoring[data-boot-section="data"] #section-data,
+html.is-boot-restoring[data-boot-section="input"] #section-input,
+html.is-boot-restoring[data-boot-section="master"] #section-master,
+html.is-boot-restoring[data-boot-section="dokumen"] #section-dokumen,
+html.is-boot-restoring[data-boot-section="log"] #section-log,
+html.is-boot-restoring[data-boot-section="pengaturan"] #section-pengaturan {
+  display: flex;
+}
+
+html.is-boot-restoring .sidebar .nav-link.active {
+  background: transparent;
+  color: var(--text-secondary);
+  box-shadow: none;
+  font-weight: 500;
+}
+
+html.is-boot-restoring .sidebar .nav-link.active svg {
+  color: var(--primary);
+}
+
+html.is-boot-restoring[data-boot-section="dashboard"] .sidebar .nav-link[data-nav="dashboard"],
+html.is-boot-restoring[data-boot-section="peta"] .sidebar .nav-link[data-nav="peta"],
+html.is-boot-restoring[data-boot-section="data"] .sidebar .nav-link[data-nav="data"],
+html.is-boot-restoring[data-boot-section="input"] .sidebar .nav-link[data-nav="input"],
+html.is-boot-restoring[data-boot-section="master"] .sidebar .nav-link[data-nav="master"],
+html.is-boot-restoring[data-boot-section="dokumen"] .sidebar .nav-link[data-nav="dokumen"],
+html.is-boot-restoring[data-boot-section="log"] .sidebar .nav-link[data-nav="log"],
+html.is-boot-restoring[data-boot-section="pengaturan"] .sidebar .nav-link[data-nav="pengaturan"] {
+  background: var(--primary-gradient);
+  color: #FFFFFF;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
+}
+
+html.is-boot-restoring[data-boot-section="dashboard"] .sidebar .nav-link[data-nav="dashboard"] svg,
+html.is-boot-restoring[data-boot-section="peta"] .sidebar .nav-link[data-nav="peta"] svg,
+html.is-boot-restoring[data-boot-section="data"] .sidebar .nav-link[data-nav="data"] svg,
+html.is-boot-restoring[data-boot-section="input"] .sidebar .nav-link[data-nav="input"] svg,
+html.is-boot-restoring[data-boot-section="master"] .sidebar .nav-link[data-nav="master"] svg,
+html.is-boot-restoring[data-boot-section="dokumen"] .sidebar .nav-link[data-nav="dokumen"] svg,
+html.is-boot-restoring[data-boot-section="log"] .sidebar .nav-link[data-nav="log"] svg,
+html.is-boot-restoring[data-boot-section="pengaturan"] .sidebar .nav-link[data-nav="pengaturan"] svg {
+  color: #FFFFFF;
+}

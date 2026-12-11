@@ -16,7 +16,29 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 
   <!-- Design System -->
-  <link rel="stylesheet" href="css/style.css?v=20261211d" />
+  <link rel="stylesheet" href="css/style.css?v=20261211e" />
+  <script>
+    (function () {
+      try {
+        var p = 'navisos_pro_v2_';
+        var th = window.localStorage.getItem(p + 'theme') || 'light';
+        document.documentElement.setAttribute('data-theme', th);
+        document.documentElement.setAttribute('data-bs-theme', th);
+        var tok = window.localStorage.getItem(p + 'token');
+        if (tok) {
+          var validSecs = ['dashboard', 'peta', 'data', 'input', 'master', 'dokumen', 'log', 'pengaturan'];
+          var sec = window.localStorage.getItem(p + 'activeSection') || 'dashboard';
+          if (validSecs.indexOf(sec) === -1) sec = 'dashboard';
+          var role = window.localStorage.getItem(p + 'userRole') || '';
+          if (role && role !== 'ADMIN_KECAMATAN' && sec === 'pengaturan') sec = 'dashboard';
+          if (role === 'TAMU' && sec !== 'dashboard' && sec !== 'peta') sec = 'dashboard';
+          document.documentElement.classList.add('is-boot-restoring');
+          document.documentElement.setAttribute('data-boot-section', sec);
+          if (role) document.documentElement.setAttribute('data-boot-role', role);
+        }
+      } catch (_) {}
+    })();
+  </script>
 </head>
 <body>
   <!-- ======================================================================
@@ -1717,12 +1739,12 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 
   <!-- App Config & Logic -->
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=20261211d"></script>
+  <script src="js/app.js?v=20261211e"></script>
 </body>
 </html>

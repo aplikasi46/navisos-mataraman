@@ -112,6 +112,28 @@
     );
   }
 
+  function saveBootstrapCache(payload) {
+    if (!payload) return;
+    if (payload.user) {
+      storeSet('user', JSON.stringify(payload.user));
+      if (payload.user.role) storeSet('userRole', payload.user.role);
+    }
+    const raw = JSON.stringify(payload);
+    memStore.bootstrap = raw;
+    try {
+      window.localStorage.setItem(STORE_PREFIX + 'bootstrap', raw);
+    } catch (_) {
+      // Fallback ringan bila LOGIN_IMAGE_URL base64 melebihi kuota localStorage
+      try {
+        const slim = {
+          ...payload,
+          config: payload.config ? { ...payload.config, LOGIN_IMAGE_URL: '' } : undefined
+        };
+        window.localStorage.setItem(STORE_PREFIX + 'bootstrap', JSON.stringify(slim));
+      } catch (__) {}
+    }
+  }
+
   async function restoreSessionOrLoadPublic() {
     const cachedPublic = storeGet('publicConfig');
     if (cachedPublic) {
@@ -123,6 +145,8 @@
 
     const savedToken = storeGet('token');
     const savedBundle = storeGet('bootstrap');
+    const savedUser = storeGet('user');
+    const savedSection = storeGet('activeSection') || 'dashboard';
 
     if (savedToken && savedBundle) {
       try {
@@ -131,7 +155,8 @@
         hydrateState(parsed);
         showAppShell();
         renderAll();
-        // Refresh diam-diam di latar belakang
+        navigateTo(savedSection, true);
+        // Refresh diam-diam di latar belakang tanpa mengembalikan ke Login/Dashboard
         if (isGasConfigured()) {
           syncFromServer(true);
         }
@@ -139,8 +164,24 @@
       } catch (_) {
         clearSession();
       }
+    } else if (savedToken) {
+      // Token tersimpan namun bundle cache kosong: tetap tahan di halaman aplikasi (tanpa kedip Login)
+      AppState.token = savedToken;
+      if (savedUser) {
+        try { AppState.user = JSON.parse(savedUser); } catch (_) {}
+      }
+      showAppShell();
+      navigateTo(savedSection);
+      if (isGasConfigured()) {
+        await syncFromServer(true);
+        if (AppState.token) {
+          navigateTo(savedSection);
+        }
+      }
+      return;
     }
 
+    showLoginScreen();
     if (isGasConfigured()) {
       await refreshPublicConfigQuietly();
     }
@@ -250,8 +291,12 @@
       const res = await apiPost('bootstrap');
       if (!res.success) throw new Error(res.message);
       hydrateState(res);
-      storeSet('bootstrap', JSON.stringify(res));
+      saveBootstrapCache(res);
+      applyRoleGuards();
       renderAll();
+      if (AppState.currentSection === 'peta' && mainMap) {
+        renderMainMapMarkers();
+      }
       if (!silent) showToast('Data berhasil disinkronkan dari server.', 'success');
     } catch (err) {
       if (!silent) showToast(err.message || 'Gagal menyinkronkan data.', 'error');
@@ -628,7 +673,7 @@
       AppState.token = res.token;
       hydrateState(res);
       storeSet('token', res.token);
-      storeSet('bootstrap', JSON.stringify(res));
+      saveBootstrapCache(res);
 
       showAppShell();
       navigateTo('dashboard');
@@ -666,6 +711,12 @@
     AppState.docEngine = { loaded: false, tab: 'BUAT', templates: [], pejabat: [], dokumen: [] };
     storeRemove('token');
     storeRemove('bootstrap');
+    storeRemove('user');
+    storeRemove('userRole');
+    storeRemove('activeSection');
+    document.documentElement.classList.remove('is-boot-restoring');
+    document.documentElement.removeAttribute('data-boot-section');
+    document.documentElement.removeAttribute('data-boot-role');
   }
 
   function showAppShell() {
@@ -675,6 +726,9 @@
   }
 
   function showLoginScreen() {
+    document.documentElement.classList.remove('is-boot-restoring');
+    document.documentElement.removeAttribute('data-boot-section');
+    document.documentElement.removeAttribute('data-boot-role');
     document.getElementById('view-app').classList.add('hidden');
     document.getElementById('view-login').classList.remove('hidden');
     document.getElementById('login-password').value = '';
@@ -750,7 +804,7 @@
   // ==========================================================================
   // SPA ROUTER (0 ms)
   // ==========================================================================
-  function navigateTo(section) {
+  function navigateTo(section, skipDashRender = false) {
     if (AppState.user && AppState.user.role === 'TAMU' && section !== 'dashboard' && section !== 'peta') {
       showToast('Akun Tamu hanya diperbolehkan melihat Dashboard dan Peta Sebaran.', 'warning');
       section = 'dashboard';
@@ -769,6 +823,8 @@
     }
 
     AppState.currentSection = section;
+    storeSet('activeSection', section);
+    document.documentElement.setAttribute('data-boot-section', section);
 
     document.querySelectorAll('.spa-section').forEach((s) => s.classList.remove('active'));
     const targetSec = document.getElementById('section-' + section);
@@ -782,8 +838,9 @@
     document.querySelectorAll('.sidebar .nav-link, .mobile-bottom-nav .mobile-nav-item').forEach((el) => {
       el.classList.toggle('active', el.getAttribute('data-nav') === section);
     });
+    document.documentElement.classList.remove('is-boot-restoring');
 
-    if (section === 'dashboard' && AppState.user) {
+    if (section === 'dashboard' && AppState.user && !skipDashRender) {
       renderDashboard();
     } else if (section === 'peta') {
       requestAnimationFrame(() => initOrRefreshMainMap());
