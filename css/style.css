@@ -2920,8 +2920,292 @@ html[data-theme="dark"] .btn-rute-maps:hover {
 #section-dashboard.active .charts-grid-3 > *:nth-child(2) { animation-delay: 0.26s; }
 #section-dashboard.active .charts-grid-3 > *:nth-child(3) { animation-delay: 0.32s; }
 
-#section-dashboard.active > .card {
-  animation: dashEnterUp 0.58s cubic-bezier(0.22, 1, 0.36, 1) 0.36s both;
+#section-dashboard.active > .card,
+#section-dashboard.active .dash-bottom-split > * {
+  animation: dashEnterUp 0.58s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+#section-dashboard.active .dash-bottom-split > *:nth-child(1) { animation-delay: 0.32s; }
+#section-dashboard.active .dash-bottom-split > *:nth-child(2) { animation-delay: 0.39s; }
+
+/* Split Grid: Sebaran Program Bantuan (Left) + Rincian PPKS Wilayah (Right) */
+.dash-bottom-split {
+  display: grid;
+  grid-template-columns: minmax(310px, 1fr) minmax(360px, 1.38fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.dash-rekap-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dash-rekap-select {
+  width: auto;
+  min-width: 190px;
+  height: 36px;
+  padding: 4px 30px 4px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 10px;
+}
+
+.dash-rekap-hero {
+  position: relative;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--bg-tint) 0%, var(--bg-surface-soft) 100%);
+  border: 1px solid rgba(249, 115, 22, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.dash-rekap-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.dash-rekap-scope-eyebrow {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.dash-rekap-hero-val {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.15;
+}
+
+.dash-rekap-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--secondary-soft);
+  color: var(--secondary-text);
+}
+
+.rekap-kelompok-pills {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.rekap-kel-pill {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.rekap-kel-pill:hover {
+  transform: translateY(-2px);
+  border-color: rgba(249, 115, 22, 0.35);
+}
+
+.rekap-kel-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rekap-kel-num {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.dash-rekap-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 335px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(249, 115, 22, 0.32) transparent;
+}
+
+.dash-rekap-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.dash-rekap-scroll::-webkit-scrollbar-thumb {
+  background: rgba(249, 115, 22, 0.32);
+  border-radius: 999px;
+}
+
+.desa-rekap-item {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  animation: dashEnterUp 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.desa-rekap-item:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+  border-color: rgba(249, 115, 22, 0.38);
+}
+
+.desa-rekap-item.is-selected {
+  border-color: var(--primary);
+  background: var(--bg-tint);
+  box-shadow: 0 4px 14px rgba(249, 115, 22, 0.14);
+}
+
+.desa-rekap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.desa-rekap-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.desa-rank-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--bg-surface-soft);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.desa-rekap-item.has-data .desa-rank-badge {
+  background: var(--bg-tint);
+  color: var(--primary);
+}
+
+.desa-rekap-name {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.desa-rekap-count-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--bg-surface-soft);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.desa-rekap-item.has-data .desa-rekap-count-pill {
+  background: var(--primary-gradient);
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(249, 115, 22, 0.25);
+}
+
+.desa-stacked-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-surface-soft);
+  overflow: hidden;
+  display: flex;
+  gap: 1px;
+  transform-origin: left center;
+  animation: dashBarGrow 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.desa-stacked-seg {
+  height: 100%;
+  transition: width 0.35s ease;
+}
+
+.rekap-jenis-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.rekap-jenis-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--bg-surface-soft);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
+.rekap-jenis-chip strong {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.rekap-empty-tag {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+@media (max-width: 1100px) {
+  .dash-bottom-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .rekap-kelompok-pills {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .dash-rekap-select {
+    width: 100%;
+  }
 }
 
 .program-progress-row {

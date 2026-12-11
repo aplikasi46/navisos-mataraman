@@ -362,20 +362,9 @@
       navigateTo('input');
     });
 
-    // Dashboard Export dropdown & direct Export buttons
-    const dashExpBtn = document.getElementById('dash-btn-export');
-    const dashExpMenu = document.getElementById('dash-export-dropdown');
-    dashExpBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const open = dashExpMenu.classList.toggle('open');
-      dashExpBtn.setAttribute('aria-expanded', String(open));
-    });
-    document.addEventListener('click', () => {
-      dashExpMenu.classList.remove('open');
-      dashExpBtn.setAttribute('aria-expanded', 'false');
-    });
-    document.querySelectorAll('[data-export]').forEach((btn) => {
-      btn.addEventListener('click', () => handleExport(btn.getAttribute('data-export')));
+    // Filter Rincian PPKS Wilayah pada Dashboard
+    document.getElementById('dash-rekap-filter')?.addEventListener('change', () => {
+      renderDashWilayahRekap(false);
     });
 
     // Unified Map Controls (Peta Sebaran, Input Picker)
@@ -1146,6 +1135,7 @@
 
     renderCharts();
     renderDashProgramList();
+    renderDashWilayahRekap(true);
   }
 
   function renderCharts() {
@@ -1319,6 +1309,201 @@
       `;
     }).join('');
     refreshIcons();
+  }
+
+  function getKelompokColor(kelompok) {
+    if (kelompok === 'Kelompok Anak') return '#2563EB';
+    if (kelompok === 'Kelompok Lanjut Usia & Disabilitas') return '#5B21B6';
+    if (kelompok === 'Kelompok Ketunaan Sosial & Penyimpangan Perilaku') return '#F97316';
+    if (kelompok === 'Kelompok Kerentanan Sosial, Keluarga & Bencana') return '#16A34A';
+    return '#F97316';
+  }
+
+  function summarizePpksBreakdown(rows) {
+    const anak = rows.filter((r) => r.kelompokPpks === 'Kelompok Anak').length;
+    const lansia = rows.filter((r) => r.kelompokPpks === 'Kelompok Lanjut Usia & Disabilitas').length;
+    const ketunaan = rows.filter((r) => r.kelompokPpks === 'Kelompok Ketunaan Sosial & Penyimpangan Perilaku').length;
+    const rentan = rows.filter((r) => r.kelompokPpks === 'Kelompok Kerentanan Sosial, Keluarga & Bencana').length;
+
+    const jenisMap = new Map();
+    rows.forEach((r) => {
+      const j = (r.jenisPpks || '').trim();
+      if (!j) return;
+      const cur = jenisMap.get(j) || { count: 0, kelompok: r.kelompokPpks || '' };
+      cur.count += 1;
+      jenisMap.set(j, cur);
+    });
+    const jenisEntries = Array.from(jenisMap.entries())
+      .map(([nama, info]) => ({ nama, count: info.count, color: getKelompokColor(info.kelompok) }))
+      .sort((a, b) => b.count - a.count || a.nama.localeCompare(b.nama, 'id'));
+
+    return { total: rows.length, anak, lansia, ketunaan, rentan, jenisEntries };
+  }
+
+  function renderDashWilayahRekap(rebuildDropdown = true) {
+    const heroEl = document.getElementById('dash-rekap-hero');
+    const listEl = document.getElementById('dash-rekap-list');
+    const filterEl = document.getElementById('dash-rekap-filter');
+    const titleEl = document.getElementById('dash-rekap-title');
+    const subEl = document.getElementById('dash-rekap-subtitle');
+    if (!heroEl || !listEl || !filterEl) return;
+
+    const isDesaOnly = AppState.user && AppState.user.role === 'ADMIN_DESA';
+    const allRows = AppState.ppks || [];
+
+    let groups = [];
+    if (!isDesaOnly) {
+      const desaNames = (AppState.desa || []).map((d) => d.Nama_Desa);
+      if (titleEl) titleEl.textContent = 'Rincian PPKS Se-Kecamatan & Per Desa';
+      if (subEl) subEl.textContent = `Total ${desaNames.length || 15} desa se-kecamatan beserta rincian jenis PPKS masing-masing desa`;
+      groups = desaNames.map((nama) => ({
+        key: nama,
+        label: `Desa ${nama}`,
+        rows: allRows.filter((r) => String(r.desa || '').trim() === nama)
+      }));
+    } else {
+      const myDesa = AppState.user?.desaBinaan || '';
+      if (titleEl) titleEl.textContent = `Rincian PPKS Desa ${myDesa} & Per RT`;
+      if (subEl) subEl.textContent = 'Total PPKS desa beserta rincian jenis PPKS masing-masing RT';
+      const rtSet = Array.from(new Set(allRows.map((r) => String(r.rt || '001').trim()))).sort();
+      const rts = rtSet.length ? rtSet : ['001'];
+      groups = rts.map((rt) => ({
+        key: rt,
+        label: `RT ${rt}`,
+        rows: allRows.filter((r) => String(r.rt || '001').trim() === rt)
+      }));
+    }
+
+    if (rebuildDropdown) {
+      const prev = filterEl.value;
+      const rootLabel = !isDesaOnly
+        ? `Se-Kecamatan (${groups.length || 15} Desa)`
+        : `Se-Desa (${groups.length} RT)`;
+      filterEl.innerHTML = `<option value="">${escapeHtml(rootLabel)}</option>` +
+        groups.map((g) => `<option value="${escapeHtml(g.key)}">${escapeHtml(g.label)} (${g.rows.length})</option>`).join('');
+      if (prev && groups.some((g) => g.key === prev)) {
+        filterEl.value = prev;
+      }
+    }
+
+    const selectedKey = filterEl.value || '';
+    const activeRows = selectedKey
+      ? (groups.find((g) => g.key === selectedKey)?.rows || [])
+      : allRows;
+    const heroStat = summarizePpksBreakdown(activeRows);
+    const activeGroupCount = groups.filter((g) => g.rows.length > 0).length;
+
+    const scopeEyebrow = selectedKey
+      ? (!isDesaOnly ? `RINCIAN DESA ${selectedKey.toUpperCase()}` : `RINCIAN RT ${selectedKey}`)
+      : (!isDesaOnly ? 'TOTAL SE-KECAMATAN MATARAMAN' : `TOTAL DESA ${(AppState.user?.desaBinaan || '').toUpperCase()}`);
+
+    const rightBadgeText = selectedKey
+      ? `${allRows.length ? Math.round((heroStat.total / allRows.length) * 100) : 0}% dari total cakupan`
+      : (!isDesaOnly
+        ? `${activeGroupCount} dari ${groups.length || 15} Desa Terdata`
+        : `${activeGroupCount} RT Terdata`);
+
+    const heroJenisChips = heroStat.jenisEntries.length
+      ? heroStat.jenisEntries.map((j) => `
+          <span class="rekap-jenis-chip">
+            <span class="legend-dot" style="width:7px;height:7px;background:${j.color};"></span>
+            <span>${escapeHtml(j.nama)}</span>
+            <strong class="tabular-nums">${j.count.toLocaleString('id-ID')}</strong>
+          </span>
+        `).join('')
+      : '<span class="rekap-empty-tag">Belum ada rincian jenis PPKS pada pilihan wilayah ini.</span>';
+
+    heroEl.innerHTML = `
+      <div class="dash-rekap-hero-top">
+        <div>
+          <div class="dash-rekap-scope-eyebrow">${escapeHtml(scopeEyebrow)}</div>
+          <div class="dash-rekap-hero-val tabular-nums"><span id="dash-rekap-hero-num">${heroStat.total.toLocaleString('id-ID')}</span> <span style="font-size:13.5px;font-weight:600;color:var(--text-muted);">Warga PPKS</span></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="dash-rekap-hero-badge">${escapeHtml(rightBadgeText)}</span>
+          ${selectedKey ? '<button type="button" id="btn-dash-rekap-reset" class="btn btn-outline btn-sm" style="min-height:28px;padding:3px 10px;font-size:11.5px;border-radius:999px;">Semua Wilayah</button>' : ''}
+        </div>
+      </div>
+      <div class="rekap-kelompok-pills">
+        <div class="rekap-kel-pill">
+          <div class="rekap-kel-head"><span class="legend-dot" style="width:7px;height:7px;background:#2563EB;"></span>Anak</div>
+          <div class="rekap-kel-num tabular-nums">${heroStat.anak.toLocaleString('id-ID')}</div>
+        </div>
+        <div class="rekap-kel-pill">
+          <div class="rekap-kel-head"><span class="legend-dot" style="width:7px;height:7px;background:#5B21B6;"></span>Lansia &amp; Dis.</div>
+          <div class="rekap-kel-num tabular-nums">${heroStat.lansia.toLocaleString('id-ID')}</div>
+        </div>
+        <div class="rekap-kel-pill">
+          <div class="rekap-kel-head"><span class="legend-dot" style="width:7px;height:7px;background:#F97316;"></span>Ketunaan</div>
+          <div class="rekap-kel-num tabular-nums">${heroStat.ketunaan.toLocaleString('id-ID')}</div>
+        </div>
+        <div class="rekap-kel-pill">
+          <div class="rekap-kel-head"><span class="legend-dot" style="width:7px;height:7px;background:#16A34A;"></span>Kerentanan</div>
+          <div class="rekap-kel-num tabular-nums">${heroStat.rentan.toLocaleString('id-ID')}</div>
+        </div>
+      </div>
+      <div class="rekap-jenis-wrap">${heroJenisChips}</div>
+    `;
+
+    animateKpiValue('dash-rekap-hero-num', heroStat.total);
+    document.getElementById('btn-dash-rekap-reset')?.addEventListener('click', () => {
+      filterEl.value = '';
+      renderDashWilayahRekap(false);
+    });
+
+    const sortedGroups = [...groups].sort((a, b) => b.rows.length - a.rows.length || a.label.localeCompare(b.label, 'id'));
+
+    listEl.innerHTML = sortedGroups.map((g, idx) => {
+      const st = summarizePpksBreakdown(g.rows);
+      const hasData = st.total > 0;
+      const isSelected = selectedKey === g.key;
+      const sharePct = allRows.length ? Math.round((st.total / allRows.length) * 100) : 0;
+      const segPct = (n) => (st.total ? Math.max(4, Math.round((n / st.total) * 100)) : 0);
+
+      const stackedSegs = hasData
+        ? [
+            st.anak ? `<span class="desa-stacked-seg" style="width:${segPct(st.anak)}%;background:#2563EB;" title="Anak: ${st.anak}"></span>` : '',
+            st.lansia ? `<span class="desa-stacked-seg" style="width:${segPct(st.lansia)}%;background:#5B21B6;" title="Lansia & Disabilitas: ${st.lansia}"></span>` : '',
+            st.ketunaan ? `<span class="desa-stacked-seg" style="width:${segPct(st.ketunaan)}%;background:#F97316;" title="Ketunaan Sosial: ${st.ketunaan}"></span>` : '',
+            st.rentan ? `<span class="desa-stacked-seg" style="width:${segPct(st.rentan)}%;background:#16A34A;" title="Kerentanan & Bencana: ${st.rentan}"></span>` : ''
+          ].join('')
+        : '<span class="desa-stacked-seg" style="width:100%;background:transparent;"></span>';
+
+      const chipsHtml = st.jenisEntries.length
+        ? st.jenisEntries.map((j) => `
+            <span class="rekap-jenis-chip">
+              <span class="legend-dot" style="width:6px;height:6px;background:${j.color};"></span>
+              <span>${escapeHtml(j.nama)}</span>
+              <strong class="tabular-nums">${j.count.toLocaleString('id-ID')}</strong>
+            </span>
+          `).join('')
+        : '<span class="rekap-empty-tag">Belum ada warga PPKS terdata</span>';
+
+      return `
+        <div class="desa-rekap-item ${hasData ? 'has-data' : ''} ${isSelected ? 'is-selected' : ''}" data-rekap-key="${escapeHtml(g.key)}" style="animation-delay:${Math.min(idx * 0.03, 0.36)}s;" title="Klik untuk melihat fokus rincian ${escapeHtml(g.label)}">
+          <div class="desa-rekap-head">
+            <div class="desa-rekap-name-wrap">
+              <span class="desa-rank-badge tabular-nums">${idx + 1}</span>
+              <span class="desa-rekap-name">${escapeHtml(g.label)}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${hasData ? `<span class="tabular-nums" style="font-size:11px;font-weight:600;color:var(--secondary-text);">${sharePct}%</span>` : ''}
+              <span class="desa-rekap-count-pill tabular-nums">${st.total.toLocaleString('id-ID')} PPKS</span>
+            </div>
+          </div>
+          <div class="desa-stacked-track">${stackedSegs}</div>
+          <div class="rekap-jenis-wrap">${chipsHtml}</div>
+        </div>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('[data-rekap-key]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const key = card.getAttribute('data-rekap-key') || '';
+        filterEl.value = (filterEl.value === key) ? '' : key;
+        renderDashWilayahRekap(false);
+      });
+    });
   }
 
   // ==========================================================================

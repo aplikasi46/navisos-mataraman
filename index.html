@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 
   <!-- Design System -->
-  <link rel="stylesheet" href="css/style.css?v=20261211c" />
+  <link rel="stylesheet" href="css/style.css?v=20261211d" />
 </head>
 <body>
   <!-- ======================================================================
@@ -392,40 +392,41 @@
             </div>
           </div>
 
-          <!-- Bottom Row: 7 Program Progress Card -->
-          <div class="card" style="display:flex;flex-direction:column;gap:16px;">
-            <div class="card-head" style="align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:0;">
-              <div>
-                <h2 class="card-title">Sebaran Program Bantuan</h2>
-                <p class="card-subtitle">Cakupan 7 program bantuan sosial &amp; prioritas wilayah</p>
-              </div>
-              <div class="dropdown-wrap" data-no-tamu="true">
-                <button type="button" id="dash-btn-export" class="btn btn-outline btn-sm" aria-expanded="false">
-                  <i data-lucide="download" style="width:14px;height:14px;"></i>
-                  <span>Export</span>
-                  <i data-lucide="chevron-down" style="width:13px;height:13px;"></i>
-                </button>
-                <div id="dash-export-dropdown" class="dropdown-menu" role="menu">
-                  <button type="button" class="dropdown-item" data-export="xlsx">
-                    <i data-lucide="file-spreadsheet" style="width:15px;height:15px;color:var(--secondary-text);"></i>
-                    <span>Excel (.xlsx)</span>
-                  </button>
-                  <button type="button" class="dropdown-item" data-export="csv">
-                    <i data-lucide="file-text" style="width:15px;height:15px;color:var(--primary);"></i>
-                    <span>CSV (.csv)</span>
-                  </button>
-                  <button type="button" class="dropdown-item" data-export="pdf">
-                    <i data-lucide="file-down" style="width:15px;height:15px;color:var(--danger);"></i>
-                    <span>Unduh PDF</span>
-                  </button>
+          <!-- Bottom Row: 7 Program Progress Card + Rincian PPKS Se-Kecamatan & Per Desa -->
+          <div class="dash-bottom-split">
+            <div class="card" style="display:flex;flex-direction:column;gap:16px;">
+              <div class="card-head" style="align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:0;">
+                <div>
+                  <h2 class="card-title">Sebaran Program Bantuan</h2>
+                  <p class="card-subtitle">Cakupan 7 program bantuan sosial &amp; prioritas wilayah</p>
                 </div>
               </div>
+              <div class="program-list" id="dash-program-list"></div>
+              <button type="button" id="dash-btn-view-all" class="btn btn-outline" style="width:100%;" data-nav="data" data-no-tamu="true">
+                <span>Lihat Semua Data</span>
+                <i data-lucide="arrow-right" style="width:15px;height:15px;"></i>
+              </button>
             </div>
-            <div class="program-list" id="dash-program-list"></div>
-            <button type="button" id="dash-btn-view-all" class="btn btn-outline" style="width:100%;" data-nav="data" data-no-tamu="true">
-              <span>Lihat Semua Data</span>
-              <i data-lucide="arrow-right" style="width:15px;height:15px;"></i>
-            </button>
+
+            <div class="card dash-rekap-card" id="dash-wilayah-rekap-card">
+              <div class="card-head" style="align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:0;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span class="kpi-sub-icon" style="width:36px;height:36px;border-radius:10px;">
+                    <i data-lucide="map-pinned" style="width:17px;height:17px;"></i>
+                  </span>
+                  <div>
+                    <h2 class="card-title" id="dash-rekap-title">Rincian PPKS Se-Kecamatan &amp; Per Desa</h2>
+                    <p class="card-subtitle" id="dash-rekap-subtitle">Total se-kecamatan beserta rincian jenis PPKS masing-masing desa</p>
+                  </div>
+                </div>
+                <select id="dash-rekap-filter" class="form-control dash-rekap-select" aria-label="Filter Desa Rincian PPKS">
+                  <option value="">Se-Kecamatan (15 Desa)</option>
+                </select>
+              </div>
+
+              <div id="dash-rekap-hero" class="dash-rekap-hero"></div>
+              <div id="dash-rekap-list" class="dash-rekap-scroll"></div>
+            </div>
           </div>
         </section>
 
@@ -1722,6 +1723,6 @@
 
   <!-- App Config & Logic -->
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=20261211c"></script>
+  <script src="js/app.js?v=20261211d"></script>
 </body>
 </html>
