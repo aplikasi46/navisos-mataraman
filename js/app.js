@@ -543,9 +543,6 @@
     });
     document.getElementById('de-pejabat-form').addEventListener('submit', handleDePejabatSubmit);
     document.getElementById('de-sign-slot').addEventListener('change', updateDeSignSlotInfo);
-    document.getElementById('de-sign-bypass').addEventListener('change', (e) => {
-      document.getElementById('wrap-de-sign-pin').classList.toggle('hidden', e.target.checked);
-    });
     document.getElementById('de-sign-form').addEventListener('submit', handleDeSignSubmit);
 
     document.querySelectorAll('[data-copy-target]').forEach((btn) => {
@@ -3517,10 +3514,8 @@
     document.getElementById('de-pj-cakupan').value = pj ? pj.cakupan : 'KECAMATAN';
     document.getElementById('de-pj-desa').value = pj ? pj.desa : (AppState.desa[0]?.Nama_Desa || '');
     document.getElementById('de-pj-email').value = pj ? pj.email : '';
-    document.getElementById('de-pj-pin').value = '';
     document.getElementById('de-pj-spesimen').value = pj ? pj.spesimenId : '';
     document.getElementById('de-pj-aktif').value = pj ? pj.aktif : 'AKTIF';
-    document.getElementById('de-pj-pin-hint').textContent = pj ? '(kosongkan jika tetap)' : '(wajib 6 angka)';
     document.getElementById('wrap-de-pj-desa').classList.toggle('hidden', (pj ? pj.cakupan : 'KECAMATAN') !== 'DESA');
     openModal('modal-de-pejabat');
   }
@@ -3536,7 +3531,6 @@
       cakupan: document.getElementById('de-pj-cakupan').value,
       desa: document.getElementById('de-pj-desa').value,
       email: document.getElementById('de-pj-email').value.trim(),
-      pin: document.getElementById('de-pj-pin').value.trim(),
       spesimenId: document.getElementById('de-pj-spesimen').value.trim(),
       aktif: document.getElementById('de-pj-aktif').value
     };
@@ -3563,12 +3557,7 @@
     document.getElementById('de-sign-slot').innerHTML = signers.map((s) =>
       `<option value="${s.slot}">Slot #${s.slot} — ${escapeHtml(s.nama)} (${escapeHtml(s.jabatan)})</option>`
     ).join('');
-    document.getElementById('de-sign-pin').value = '';
-    document.getElementById('de-sign-bypass').checked = false;
-    document.getElementById('wrap-de-sign-pin').classList.remove('hidden');
     document.getElementById('de-sign-catatan').value = '';
-    const isKec = AppState.user && AppState.user.role === 'ADMIN_KECAMATAN';
-    document.getElementById('wrap-de-sign-bypass').classList.toggle('hidden', !isKec);
     updateDeSignSlotInfo();
     openModal('modal-de-sign');
   }
@@ -3589,8 +3578,6 @@
     const payload = {
       dokumenId: document.getElementById('de-sign-doc-id').value,
       slot: Number(document.getElementById('de-sign-slot').value),
-      pin: document.getElementById('de-sign-pin').value.trim(),
-      bypass: document.getElementById('de-sign-bypass').checked,
       catatan: document.getElementById('de-sign-catatan').value.trim()
     };
     closeModal('modal-de-sign');

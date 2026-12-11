@@ -1,40 +1,47 @@
 # Product Requirements Document (PRD): NaviSos (Navigasi Sosial)
 
-**Versi Dokumen:** 2.1 (Aktual Sesuai Implementasi Terkini)  
-**Tanggal Pembaruan:** 3 Desember 2026  
-**Wilayah Sasaran:** Kecamatan Mataraman (15 Desa), Kabupaten Banjar  
-**Platform Target:** Google Apps Script (GAS) Web App (SPA 4-File Modular) + Google Sheets + Google Drive
+**Versi Dokumen:** 3.0 (Aktual Sesuai Implementasi Terkini)  
+**Tanggal Pembaruan:** 8 Desember 2026  
+**Wilayah Sasaran:** Kecamatan Mataraman (15 Desa), Kabupaten Banjar, Kalimantan Selatan  
+**Arsitektur:** Frontend Statis (GitHub Pages) + Backend Pure JSON REST API (Google Apps Script / `GAS-PRO-API`) + Google Sheets & Google Drive
 
 ---
 
 ## 1. Ringkasan Eksekutif
 
-**NaviSos (Navigasi Sosial)** adalah aplikasi web full-stack berbasis Google Apps Script (GAS) untuk mendata, memetakan, menganalisis, dan menavigasikan lokasi warga Pemerlu Pelayanan Kesejahteraan Sosial (**PPKS**) di **15 Desa wilayah Kecamatan Mataraman**.
+**NaviSos (Navigasi Sosial)** adalah aplikasi web terpadu untuk pendataan, pemetaan geospasial, analisis cakupan bantuan sosial, dan penerbitan dokumen laporan resmi Pemerlu Pelayanan Kesejahteraan Sosial (**PPKS**) di **15 Desa wilayah Kecamatan Mataraman**.
 
-Aplikasi dibangun dengan arsitektur **Single Page Application (SPA) 4-file modular** (`Kode.gs`, `Index.html`, `Stylesheet.html`, `JavaScript.html`) yang aman dijalankan di dalam `<iframe>` (Blogger atau situs eksternal) tanpa reload/redirect URL, mendukung **Zero-Latency Instant UX** (client-side SPA 0 ms, Optimistic UI + `localStorage` dengan *in-memory fallback*, `CacheService` ber-chunking, dan operasi *batch* Google Sheets), serta mendukung **Light Mode & Dark Mode** secara menyeluruh dan konsisten.
-
----
-
-## 2. Pembaruan Utama Versi 2.1 (Sesuai Perubahan Terkini)
-
-1. **Isolasi Data Ketat untuk Akun Desa (`ADMIN_DESA`):**
-   - Akun Admin Desa **hanya dapat melihat dan mengelola data desanya sendiri** — ditegakkan berlapis di backend (`buildBootstrapPayload_()` memfilter `Data_PPKS`, `Master_Desa`, dan `Log_Aktivitas` khusus desanya) maupun di frontend (cakupan wilayah di Topbar, Peta Sebaran, Tabel Data, Master Referensi, dan Form Input terkunci ke desa petugas).
-   - Grafik ke-3 pada Dashboard otomatis menyesuaikan konteks: **Admin Kecamatan** melihat *Sebaran per 15 Desa*, sedangkan **Admin Desa** melihat *Sebaran per RT* di desanya sendiri.
-2. **Penghapusan Menu & Akses Pengaturan bagi Akun Desa:**
-   - Menu **Pengaturan** pada sidebar kiri, tombol **Pengaturan** di kartu profil footer sidebar, menu **Pengaturan & Akun** pada drawer mobile (`Lainnya`), akses klik chip profil di topbar, serta `#section-pengaturan` dihilangkan/disembunyikan penuh untuk akun `ADMIN_DESA` dan dijaga oleh proteksi router `navigateTo()`.
-3. **Halaman Login Bersih & Rapi:**
-   - Desain *split-card* minimalis tanpa blok *Info Kredensial Bawaan (UAT)* di bawah tombol **LOGIN** dan tanpa badge *Privasi NIK Terlindungi • 26 Kategori PPKS* pada panel ilustrasi kanan, dengan proporsi kartu `1fr 1fr` yang seimbang.
-4. **Konsistensi Tema Gelap (*Dark Mode*) Menyeluruh:**
-   - Sinkronisasi atribut `data-theme` dan `data-bs-theme` pada elemen `<html>`, override variabel tabel Bootstrap 5 (`--bs-table-bg: transparent`) untuk `.navisos-table`, penyesuaian warna placeholder input, badge/alert privasi, `<code>`, `.nav-pills`, popup/kontrol peta Leaflet, dan `color-scheme: dark` untuk scrollbar serta kontrol native browser.
+Aplikasi menggunakan arsitektur terpisah (*decoupled*):
+- **Frontend Statis** di-host di GitHub Pages (`index.html`, `css/style.css`, `js/config.js`, `js/app.js`, `assets/login-bg.jpg`) dengan desain *responsive mobile-first*, **Light Mode & Dark Mode** konsisten, dan navigasi SPA 0 ms.
+- **Backend REST API JSON murni** (`gas-backend/`) di Google Apps Script (`doGet`/`doPost` tanpa `HtmlService`/iframe, bebas preflight CORS dengan `Content-Type: text/plain;charset=utf-8`), dilengkapi **GAS Doc Engine (`DE_*`)** untuk pencetakan laporan resmi berbasis template Google Docs/Sheets/Slides dengan otorisasi PIN pejabat dan ekspor PDF otomatis.
 
 ---
 
-## 3. Tujuan Produk & Nilai Bisnis
+## 2. Pembaruan Utama Versi 3.0 (Kondisi Aktual)
 
-1. **Integrasi Data PPKS Terpusat:** Menyatukan pendataan 26 jenis PPKS dan 7 program bantuan di 15 desa Kecamatan Mataraman ke dalam satu basis data Google Sheets terstruktur.
-2. **Pemetaan Geospasial & Navigasi Lapangan:** Memetakan titik lokasi warga dengan *marker clustering* (Leaflet.js) beserta layer Peta Jalan (OSM) dan Satelit, serta tautan langsung rute perjalanan ke Google Maps.
-3. **Pemantauan Cakupan Program Bantuan:** Menampilkan ringkasan KPI, analisis tekstual otomatis (*insight*), serta 3 grafik interaktif (Donut 4 Kelompok PPKS, Bar 7 Program Bantuan, dan Area Sebaran per Desa/RT).
-4. **Perlindungan Privasi Data Kependudukan (NIK):** Menyimpan NIK 16 digit dalam format teks (`@`), melakukan validasi anti-duplikasi dengan hash **SHA-256** (`NIK_Hash`), dan memastikan **NIK mentah tidak pernah dikirim ke browser maupun muncul di tabel, popup peta, detail modal, log aktivitas, atau file ekspor**.
+1. **Migrasi ke Arsitektur Decoupled (`GAS-PRO-API` + GitHub Pages):**
+   - Frontend dan backend dipisah sepenuhnya; komunikasi memakai `fetch()` ke `GAS_URL` pada [js/config.js](js/config.js).
+   - Folder `gas-backend/` dilindungi oleh `.gitignore` agar skrip backend `.gs` tidak ikut terunggah ke repositori publik GitHub.
+2. **Pembaruan Tampilan Login & Tema Visual:**
+   - Latar penuh halaman login menggunakan `assets/login-bg.jpg` dengan lapisan overlay gelap profesional dan kartu *split-card* 1:1 (panel kanan gambar penuh tanpa bingkai atas/bawah).
+   - Halaman login bersih tanpa blok info kredensial bawaan dan mendukung tombol pengalih Light/Dark Mode.
+3. **Penyempurnaan Peta Sebaran (`#section-peta`):**
+   - Peta *Leaflet.js* + *MarkerCluster* dengan layer Jalan (OSM) & Satelit (Esri World Imagery), dilengkapi kontrol *layer*, tombol toggle visibilitas atribut peta (tampilan bersih tanpa keterangan toko/depo/pertokoan), tombol fokus titik utama, kontrol zoom `+`/`-`, dan mode **Layar Penuh** dengan ukuran tombol kontrol tetap proporsional serta tombol **Kembali**.
+4. **Fokus Menu Data Warga PPKS (`#section-data`) & Menu Dokumen (`#section-dokumen`):**
+   - Menu **Data PPKS** difokuskan pada pencarian cepat, filter (Desa, Kelompok, 26 Jenis PPKS, Program Bantuan), Detail, Edit, Hapus, Rute Google Maps, Lihat Foto, dan tombol **+ Tambah Data** (tanpa tombol cetak/ekspor ganda di header tabel; pencetakan laporan dipusatkan di menu **Dokumen & Laporan**).
+5. **GAS Doc Engine — Cetak Laporan Resmi (`#section-dokumen`):**
+   - Mendukung pembuatan draf dan penerbitan PDF resmi berdasarkan **Wilayah (Kecamatan Mataraman atau per Desa)** serta filter **Kelompok PPKS** dan **Per Jenis PPKS** (`KELOMPOK_PPKS`, `JENIS_PPKS`, `FILTER_PPKS_LABEL`).
+   - Dilengkapi 3 tab: **Buat & Cetak Dokumen**, **Arsip & Terbit** (Edit, Setujui TTD PIN 6 digit / Bypass, Terbitkan PDF, Buka PDF, Tarik ke Draf, dan tombol **Hapus** laporan beserta berkas & riwayat TTD), serta **Kelola Template & Pejabat TTD** (khusus `ADMIN_KECAMATAN`).
+   - Tampilan bersih tanpa panel Kop Otomatis Wilayah dan tanpa menu/kolom Verifikasi QR manual pada toolbar & tabel arsip (kode QR tetap disematkan pada PDF terbit oleh engine backend).
+
+---
+
+## 3. Tujuan Produk & Perlindungan Privasi
+
+1. **Integrasi Data PPKS Terpusat:** Menghimpun pendataan 26 jenis PPKS (4 kelompok) dan 7 program bantuan di 15 desa Kecamatan Mataraman ke dalam basis data Google Sheets terstruktur.
+2. **Pemetaan Geospasial & Navigasi:** Memetakan sebaran warga beserta pin kantor desa/kecamatan dan rute navigasi langsung ke Google Maps.
+3. **Pencetakan Laporan Resmi Terkontrol:** Menghasilkan laporan PDF ber-template Google Docs/Sheets/Slides sesuai wilayah dan jenis PPKS lengkap dengan penomoran otomatis dan otorisasi PIN pejabat penanda tangan.
+4. **Perlindungan Privasi NIK Mutlak:** NIK 16 digit disimpan sebagai teks (`@`) dan divalidasi anti-duplikasi menggunakan hash **SHA-256** (`NIK_Hash`). **NIK mentah tidak pernah dikirim ke browser maupun ditampilkan di UI, tabel, log aktivitas, popup peta, atau dokumen PDF laporan.**
 
 ---
 
@@ -42,8 +49,9 @@ Aplikasi dibangun dengan arsitektur **Single Page Application (SPA) 4-file modul
 
 | Peran (`Role`) | Cakupan Wilayah | Hak Akses & Wewenang |
 | :--- | :--- | :--- |
-| **`ADMIN_KECAMATAN`** *(Kecamatan Mataraman)* | Seluruh 15 Desa | - Melihat Dashboard statistik, AI insight, grafik 15 Desa, dan **Peta Sebaran mode Kecamatan vs Per Desa**.<br>- Menambah, mengedit, menghapus, memfilter, dan mencari data PPKS lintas 15 desa.<br>- Mengelola **Master Referensi** (15 Desa, 26 PPKS, 7 Bantuan).<br>- Mengakses menu **Pengaturan** (identitas aplikasi, koordinat pusat peta, ID Workspace, kode embed iframe Blogger, serta CRUD akun Admin Kecamatan & 15 Admin Desa).<br>- Mengunduh laporan **Excel (`.xlsx`)**, **CSV**, dan **PDF** (unduh & pratinjau modal) tanpa kolom NIK.<br>- Memantau **Log Aktivitas** lintas desa. |
-| **`ADMIN_DESA`** *(Petugas 15 Desa)* | Khusus Desanya Sendiri | - **Hanya melihat data, peta, grafik (per RT), tabel, dan log aktivitas milik desanya sendiri** (data desa lain tidak dikirim dari server).<br>- Peta otomatis *zoom-in* ke pusat desanya; filter wilayah terkunci ke desanya.<br>- Menambah, mengedit, dan menghapus data PPKS khusus di wilayah desanya, mengambil titik GPS lapangan/peta mini, serta mengunggah foto dokumentasi ke subfolder desanya di Google Drive.<br>- Mengunduh laporan Excel (`.xlsx`), CSV, dan PDF khusus data desanya (tanpa kolom NIK).<br>- **Tidak memiliki akses dan tidak melihat menu Pengaturan.** |
+| **`ADMIN_KECAMATAN`** *(Kecamatan Mataraman)* | Seluruh 15 Desa | - Akses penuh Dashboard statistik, 3 grafik (termasuk sebaran 15 Desa), dan Peta Sebaran.<br>- CRUD data PPKS lintas 15 desa, kelola **Master Referensi**, **Log Aktivitas**, dan menu **Pengaturan** (identitas aplikasi, koordinat pusat peta, gambar panel login, manajemen user).<br>- Kelola penuh **Dokumen & Laporan** (Buat/Edit/Terbitkan/Tarik Draf/Hapus laporan, Buat Template Contoh, CRUD Template & Pejabat TTD, Bypass TTD). |
+| **`ADMIN_DESA`** *(Petugas 15 Desa)* | Khusus Desanya Sendiri | - **Isolasi data ketat:** server hanya mengirim data PPKS, master desa, log aktivitas, dokumen, dan template milik/relevan desanya.<br>- Dashboard otomatis menampilkan grafik **sebaran per RT** di desanya; peta otomatis fokus ke desanya.<br>- CRUD data PPKS, unggah foto dokumentasi (dikompresi di browser lalu masuk subfolder desa di Drive), serta buat/ajukan/setujui/terbitkan/hapus laporan untuk desanya.<br>- **Tidak melihat dan tidak dapat mengakses menu Pengaturan maupun tab Kelola Template.** |
+| **`TAMU`** *(Peninjau)* | Read-Only (Dashboard & Peta) | - Hanya dapat melihat **Dashboard** dan **Peta Sebaran**. Seluruh menu dan endpoint tulis/data sensitif (`data-no-tamu="true"`) disembunyikan di frontend dan ditolak di backend (`requireEditor_()`). |
 
 ### Cakupan Wilayah: 15 Desa Kecamatan Mataraman
 1. Baru (`6303062001`)
@@ -64,82 +72,61 @@ Aplikasi dibangun dengan arsitektur **Single Page Application (SPA) 4-file modul
 
 ---
 
-## 5. Arsitektur Aplikasi & Ekosistem Google Workspace
+## 5. Arsitektur File & Skema Database
 
-### 5.1 Struktur 4 File Modular GAS
-| File | Peran & Tanggung Jawab |
+### 5.1 Struktur Proyek
+| Komponen | Lokasi & Peran |
 | :--- | :--- |
-| `Kode.gs` | Entry point tunggal `doGet()` (`XFrameOptionsMode.ALLOWALL`), `include()`, `setupAppEnvironment()`, autentikasi & sesi (`CacheService`), chunked caching, `LockService`, operasi batch Sheets CRUD, sanitasi privasi NIK, dan upload foto ke Drive. |
-| `Index.html` | Kerangka SPA tunggal: halaman Login *split-card*, Shell aplikasi (Sidebar, Topbar, 7 section SPA, Mobile Bottom Navigation), modal Preview Foto/PDF, modal Detail PPKS, modal CRUD Master/User, serta referensi CDN. |
-| `Stylesheet.html` | Sistem desain berbasis CSS Custom Properties, Light Mode & Dark Mode konsisten (`data-theme` + `data-bs-theme` + `color-scheme`), responsive mobile-first, touch target min. 44px, aksesibilitas WCAG AA, dan styling peta Leaflet. |
-| `JavaScript.html` | Router SPA 0 ms (`navigateTo`), manajemen `AppState`, Optimistic UI + `localStorage` (dengan *in-memory fallback* aman untuk iframe), sinkronisasi latar belakang, peta Leaflet + MarkerCluster, 3 grafik Chart.js, kompresi foto `<canvas>`, dan ekspor Excel/CSV/PDF. |
+| **Frontend Statis** *(GitHub Pages)* | - `index.html`: Kerangka SPA (Login + 8 section: Dashboard, Peta, Data PPKS, Input Data, Master Referensi, Dokumen & Laporan, Log Aktivitas, Pengaturan).<br>- `css/style.css`: Design system CSS Custom Properties, Light/Dark theme (`data-theme`), layout responsif, modal, dan kontrol peta Leaflet.<br>- `js/config.js`: Konfigurasi `GAS_URL`, `STORAGE_PREFIX`, `DEFAULT_CENTER`, dan `DEFAULT_BRAND`.<br>- `js/app.js`: Router SPA 0 ms, state `AppState`, `apiPost()` REST client, peta Leaflet, 3 grafik Chart.js, kompresi foto `<canvas>`, serta logika UI GAS Doc Engine.<br>- `assets/login-bg.jpg`: Latar belakang halaman login. |
+| **Backend GAS** *(di `gas-backend/`, tidak di-push ke GitHub)* | - `Kode.gs`: Entry point `doGet`/`doPost`, `setupAppEnvironment()`, autentikasi & token sesi (`CacheService`), chunked cache, `LockService`, batch CRUD Sheets, upload foto Drive, dan sanitasi privasi NIK.<br>- `DE_Setup.gs`: Inisialisasi & migrasi 7 tab sheet `DE_*` serta folder Drive (`NaviSos_Template_Dokumen`, `NaviSos_Dokumen_Resmi`).<br>- `DE_Template.gs`: Pemindai placeholder template (Google Docs/Sheets/Slides), pembangun skema form dinamis, dan generator template contoh bawaan.<br>- `DE_Ttd.gs`: Manajemen pejabat penanda tangan, hash PIN 6 digit (lockout 15 menit setelah 5x salah), persetujuan TTD, dan audit bypass.<br>- `DE_Render.gs`: Perhitungan ringkasan wilayah + filter kelompok/jenis PPKS, baris berulang `{{ #DAFTAR_PPKS }}`, modifier teks/angka/tanggal, ekspor PDF, dan penghapusan dokumen.<br>- `DE_QrLib.gs`: Generator QR Code PNG murni (ISO/IEC 18004 Byte Mode, ECC-M) dan penandatanganan verifikasi HMAC SHA-256. |
 
-### 5.2 Skema Database (Google Sheets — 6 Tab)
+### 5.2 Skema Database (Google Sheets — 6 Tab Inti + 7 Tab Doc Engine)
 
-1. **`Data_PPKS`** (20 kolom):
-   `ID_PPKS` (`NVS-0001`, dst.), `No`, `Timestamp`, `Desa`, `Nama`, `NIK` (wajib format teks `@`), `NIK_Hash` (SHA-256), `Tempat_Lahir`, `Tanggal_Lahir` (`YYYY-MM-DD`), `Alamat`, `RT` (format teks `@`, misal `001`), `Kelompok_PPKS`, `Jenis_PPKS`, `Bantuan_Diterima` (dipisah koma), `Bantuan_Lainnya` (wajib jika opsi `Lain-lain` dipilih), `Latitude`, `Longitude`, `Foto_URL`, `Diinput_Oleh`, `Updated_At`.
-2. **`Master_Desa`**:
-   `Kode_Desa`, `Nama_Desa`, `Lat_Pusat`, `Lng_Pusat` (digunakan untuk *auto-zoom* `flyTo` peta per desa).
-3. **`Master_Referensi`**:
-   `Kode_Ref`, `Tipe` (`PPKS` / `BANTUAN`), `Kelompok`, `Nama_Item`, `Urutan`, `Status_Aktif` (`AKTIF` / `NONAKTIF`).
-4. **`Users`**:
-   `User_ID`, `Username`, `Password_Hash` (SHA-256 + salt `NAVISOS_MATARAMAN_2026_SALT`), `Nama_Petugas`, `Role` (`ADMIN_KECAMATAN` / `ADMIN_DESA`), `Desa_Binaan`, `Status_Aktif`.
-5. **`Log_Aktivitas`**:
-   `Timestamp`, `Username`, `Desa`, `Aksi` (`SETUP` / `TAMBAH` / `EDIT` / `HAPUS` / `EKSPOR` / `ADMIN_USER`), `ID_PPKS`, `Keterangan` (tanpa nilai NIK mentah).
-6. **`AppConfig`**:
-   `Key`, `Value`, `Description` (menyimpan `APP_NAME`, `APP_SUBTITLE`, `LOGO_URL`, `ROOT_FOLDER_ID`, `SPREADSHEET_ID`, `KECAMATAN_LAT`, `KECAMATAN_LNG`).
+**Tab Inti (`SHEET_NAMES` di `Kode.gs`):**
+1. **`Data_PPKS`** (20 kolom): `ID_PPKS`, `No`, `Timestamp`, `Desa`, `Nama`, `NIK` (`@`), `NIK_Hash` (SHA-256), `Tempat_Lahir`, `Tanggal_Lahir`, `Alamat`, `RT` (`@`), `Kelompok_PPKS`, `Jenis_PPKS`, `Bantuan_Diterima`, `Bantuan_Lainnya`, `Latitude`, `Longitude`, `Foto_URL`, `Diinput_Oleh`, `Updated_At`.
+2. **`Master_Desa`**: `Kode_Desa`, `Nama_Desa`, `Lat_Pusat`, `Lng_Pusat`.
+3. **`Master_Referensi`**: `Kode_Ref`, `Tipe` (`PPKS` / `BANTUAN`), `Kelompok`, `Nama_Item`, `Urutan`, `Status_Aktif`.
+4. **`Users`**: `User_ID`, `Username`, `Password_Hash` (SHA-256 + salt), `Nama_Petugas`, `Role` (`ADMIN_KECAMATAN` / `ADMIN_DESA` / `TAMU`), `Desa_Binaan`, `Status_Aktif`, serta koordinat pusat opsional.
+5. **`Log_Aktivitas`**: `Timestamp`, `Username`, `Desa`, `Aksi`, `ID_PPKS`, `Keterangan` (tanpa NIK mentah).
+6. **`AppConfig`**: `Key`, `Value`, `Description`.
 
-### 5.3 Integrasi Google Drive & Layanan Peta
-- **Google Drive:** `setupAppEnvironment()` membuat folder induk `NaviSos_Dokumentasi` beserta 15 subfolder sesuai nama desa. Foto yang diunggah dikompresi di browser (lebar maks. 800 px, JPEG kualitas 0.75) lalu disimpan ke subfolder desa terkait dan disajikan via tautan thumbnail Drive (`https://drive.google.com/thumbnail?id=...&sz=w1000`).
-- **Peta & Navigasi:** Menggunakan *Leaflet.js* + *Leaflet.markercluster* (layer *OpenStreetMap* dan *Esri World Imagery* Satelit) serta tombol tautan **Navigasi ke Lokasi** ke `https://www.google.com/maps/dir/?api=1&destination={Latitude},{Longitude}`.
+**Tab GAS Doc Engine (`DE_SHEETS` di `DE_Setup.gs`):**
+7. **`DE_Template`**: Master template dokumen (`id`, `kode`, `nama`, `cakupan`, `desaTarget`, `modul`, `engine`, `fileId`, `bidang`, `slotTtd`, `keluaran`, `qrPerPenandatangan`, `versi`, `aktif`, `diperbarui`).
+8. **`DE_Template_Versi`**: Riwayat versi hasil pemindaian template.
+9. **`DE_Pejabat`**: Data pejabat penanda tangan, hash PIN + salt, dan ID spesimen TTD.
+10. **`DE_Dokumen`**: Arsip draf & dokumen terbit (`id`, `templateId`, `versi`, `desa`, `nomor`, `status`, `dataIsian`, `penandatangan`, `kodeVerifikasi`, `hashPdf`, `berkas`, `dibuat`, `terbit`, `oleh`).
+11. **`DE_Persetujuan`**: Riwayat persetujuan slot TTD per dokumen.
+12. **`DE_Antrean`**: Log antrean pemrosesan dokumen batch.
+13. **`DE_Nomor`**: Penomoran surat otomatis per kode template & tahun.
 
 ---
 
-## 6. Persyaratan Fungsional & Klasifikasi Baku
+## 6. Klasifikasi Baku Data PPKS & Program Bantuan
 
-### 6.1 Daftar Baku 26 Jenis PPKS (4 Kelompok)
+### 6.1 26 Jenis PPKS (4 Kelompok)
 1. **Kelompok Anak (7):** Anak balita telantar; Anak telantar; Anak yang berhadapan dengan hukum; Anak jalanan; Anak dengan kedisabilitasan; Anak yang menjadi korban tindak kekerasan atau diperlakukan salah; Anak yang memerlukan perlindungan khusus.
 2. **Kelompok Lanjut Usia & Disabilitas (2):** Lanjut usia telantar; Penyandang disabilitas.
 3. **Kelompok Ketunaan Sosial & Penyimpangan Perilaku (11):** Tuna susila; Gelandangan; Pengemis; Pemulung; Kelompok minoritas; Bekas warga binaan lembaga pemasyarakatan (BWBLP); Orang dengan HIV/AIDS (ODHA); Korban penyalahgunaan NAPZA; Korban trafficking (perdagangan orang); Korban tindak kekerasan; Pekerja migran bermasalah sosial (PMBS).
 4. **Kelompok Kerentanan Sosial, Keluarga & Bencana (6):** Perempuan rawan sosial ekonomi; Fakir miskin; Keluarga bermasalah sosial psikologis; Keluarga yang berumah tidak layak huni; Komunitas adat terpencil; Korban bencana (alam maupun sosial).
 
-### 6.2 Daftar Baku 7 Program Penerima Bantuan
-1. `PKH`
-2. `BPNT`
-3. `BPJS (APBN)`
-4. `BPJS (APBD)`
-5. `Rumah Tidak Layak Huni (RTLH)`
-6. `Sembako (APBD)`
-7. `Lain-lain` *(mengaktifkan input teks wajib `Bantuan_Lainnya` saat dicentang)*
+### 6.2 7 Program Penerima Bantuan
+`PKH`, `BPNT`, `BPJS (APBN)`, `BPJS (APBD)`, `Rumah Tidak Layak Huni (RTLH)`, `Sembako (APBD)`, dan `Lain-lain` *(mengaktifkan input teks `Bantuan_Lainnya`)*.
 
 ---
 
-## 7. Standar Performa, Keamanan & Iframe
+## 7. Standar Performa, Keamanan & Dependensi
 
-1. **Iframe-Safe SPA:** Tidak menggunakan `e.parameter.page`, `window.location`, `window.open()`, maupun `google.script.host.close()`. Token sesi disimpan di memori JavaScript (`AppState.sessionToken`) dan `localStorage` (*fallback* memori).
-2. **Chunked Server Cache (`CacheService`):** Data master & config di-cache 1 jam (`3600` detik), data PPKS & log 10 menit (`600` detik), dan sesi 6 jam (`21600` detik). Payload besar dipecah otomatis per chunk `85.000` karakter agar aman dari batas 100 KB per key.
-3. **Optimistic UI & Rollback:** Aksi Tambah, Edit, dan Hapus PPKS memperbarui UI, statistik, grafik, peta, dan tabel secara instan (0 ms), lalu menyinkronkan ke `Kode.gs` di latar belakang (dengan *rollback* otomatis apabila validasi server menolak, misalnya duplikasi NIK).
-4. **Concurrency & Batch Sheets:** Seluruh tulis data dilindungi `LockService.getScriptLock()`, menggunakan `getValues()` / `setValues()` batch tanpa loop API Sheets.
-5. **Validasi Edit NIK:** Saat mengedit data warga, field NIK bersifat opsional (kosongkan jika tidak diubah agar NIK eksisting di Google Sheets tetap terjaga tanpa perlu mengirim NIK mentah ke klien).
-
----
-
-## 8. Dependensi Frontend (CDN)
-
-- **Bootstrap** `5.3.3` (dengan dukungan `data-bs-theme`)
-- **Google Fonts:** `Plus Jakarta Sans` & `Inter`
-- **Leaflet** `1.9.4` + **Leaflet.markercluster** `1.5.3`
-- **Chart.js** `4.4.4`
-- **SheetJS (`xlsx`)** `0.18.5` (ekspor `.xlsx`)
-- **jsPDF** `2.5.1` + **jsPDF-AutoTable** `3.8.2` (ekspor & pratinjau modal `.pdf`)
-- **Lucide Icons** `0.460.0`
+1. **Bebas CORS Preflight:** Request `POST` memakai `Content-Type: text/plain;charset=utf-8` agar berjalan mulus dari GitHub Pages ke endpoint `/exec` Google Apps Script.
+2. **Chunked Cache & Locking:** Cache master/config (`3600` dtk), data PPKS/log (`600` dtk), dan sesi (`21600` dtk) dipecah otomatis per `85.000` karakter; operasi tulis dijaga `LockService.getScriptLock()`.
+3. **Prinsip Doc Engine ("Template = Skema, Terbit = Beku"):** Template induk di Drive tidak pernah dimodifikasi saat cetak (selalu `makeCopy`), nomor surat & PDF dibuat saat penerbitan final, dan laporan yang dihapus ikut memindahkan berkas Drive ke *Trash* serta membersihkan riwayat persetujuannya.
+4. **Dependensi CDN Frontend:** Google Fonts (`Inter`, `Plus Jakarta Sans`), `Lucide Icons` `0.460.0`, `Leaflet` `1.9.4`, `Leaflet.markercluster` `1.5.3`, `Chart.js` `4.4.4`, `SheetJS (xlsx)` `0.18.5`, `jsPDF` `2.5.1`, dan `jsPDF-AutoTable` `3.8.2`.
 
 ---
 
-## 9. Checklist Pengujian (UAT) Terkini
+## 8. Checklist Verifikasi (UAT)
 
-- [ ] **Uji Login Bersih:** Pastikan halaman login tampil rapi tanpa blok *Info Kredensial Bawaan (UAT)* dan tanpa badge *Privasi NIK Terlindungi • 26 Kategori PPKS*.
-- [ ] **Uji Isolasi Akun Desa:** Login sebagai salah satu `ADMIN_DESA`, pastikan hanya data desanya yang muncul di Dashboard, Grafik (tampil per RT), Peta, Tabel, Master Desa, dan Log Aktivitas; serta menu/halaman **Pengaturan** tidak tampil dan tidak dapat diakses.
-- [ ] **Uji Akses Admin Kecamatan:** Login sebagai `admin_kecamatan`, pastikan seluruh 15 Desa dapat dilihat, difilter (Kecamatan vs Per Desa), dan menu **Pengaturan** berfungsi penuh.
-- [ ] **Uji Konsistensi Dark Mode:** Aktifkan tema gelap dan periksa seluruh halaman (Dashboard, Peta + popup Leaflet, Input Form, Tabel Data PPKS, Master Referensi, Log Aktivitas, Pengaturan, serta Modal Detail/Preview) memiliki kontras teks yang jelas tanpa latar putih tersisa.
-- [ ] **Uji Privasi & Format NIK:** Pastikan NIK berawalan `0` tersimpan utuh sebagai teks (`@`) di Sheets, duplikasi NIK ditolak via `NIK_Hash`, dan NIK tidak muncul di UI maupun file ekspor Excel/CSV/PDF.
+- [ ] **Login & Tampilan:** Latar belakang `assets/login-bg.jpg` tampil proporsional dengan panel kanan penuh, dan mode Terang/Gelap berjalan konsisten di seluruh halaman.
+- [ ] **Isolasi RBAC:** `ADMIN_DESA` hanya mengakses data, peta, grafik RT, log, dan dokumen desanya tanpa menu Pengaturan; `TAMU` hanya dapat melihat Dashboard dan Peta Sebaran.
+- [ ] **Peta Sebaran:** Kontrol zoom dan tombol **Kembali** tetap berukuran normal saat mode **Layar Penuh**; pengalih atribut peta dapat menyembunyikan keterangan tambahan dengan rapi.
+- [ ] **Dokumen & Laporan:** Filter **Kelompok PPKS** & **Per Jenis PPKS** menyaring ringkasan dan isi tabel `{{ #DAFTAR_PPKS }}` pada PDF terbit, tombol **Hapus** di tab *Arsip & Terbit* menghapus laporan beserta riwayatnya, serta form bebas dari Kop Otomatis Wilayah dan Verifikasi QR manual.
+- [ ] **Privasi NIK:** NIK tersimpan aman sebagai teks + `NIK_Hash` SHA-256 dan tidak pernah tampil di UI, log, maupun file laporan PDF.
