@@ -186,9 +186,11 @@
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.setAttribute('data-bs-theme', theme);
     const iconName = theme === 'dark' ? 'sun' : 'moon';
-    ['#theme-toggle i', '#login-theme-toggle i', '#mobile-btn-theme i'].forEach((sel) => {
-      const el = document.querySelector(sel);
-      if (el) el.setAttribute('data-lucide', iconName);
+    ['#theme-toggle', '#login-theme-toggle', '#mobile-btn-theme'].forEach((sel) => {
+      const btn = document.querySelector(sel);
+      if (btn) {
+        btn.innerHTML = `<i data-lucide="${iconName}" style="width:17px;height:17px;"></i>`;
+      }
     });
     refreshIcons();
   }
@@ -781,13 +783,20 @@
 
     document.querySelectorAll('.spa-section').forEach((s) => s.classList.remove('active'));
     const targetSec = document.getElementById('section-' + section);
-    if (targetSec) targetSec.classList.add('active');
+    if (targetSec) {
+      if (section === 'dashboard') {
+        void targetSec.offsetWidth;
+      }
+      targetSec.classList.add('active');
+    }
 
     document.querySelectorAll('.sidebar .nav-link, .mobile-bottom-nav .mobile-nav-item').forEach((el) => {
       el.classList.toggle('active', el.getAttribute('data-nav') === section);
     });
 
-    if (section === 'peta') {
+    if (section === 'dashboard' && AppState.user) {
+      renderDashboard();
+    } else if (section === 'peta') {
       requestAnimationFrame(() => initOrRefreshMainMap());
       setTimeout(() => { if (mainMap) mainMap.invalidateSize(false); }, 180);
     } else if (section === 'input') {
@@ -1067,6 +1076,30 @@
   // ==========================================================================
   // DASHBOARD (KPIs, AI Insight, 3 Charts, Preview Map, Top List)
   // ==========================================================================
+  function animateKpiValue(id, targetValue, suffix = '') {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const end = Math.max(0, Number(targetValue) || 0);
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.textContent = end.toLocaleString('id-ID') + suffix;
+      return;
+    }
+    const duration = 620;
+    const startTime = performance.now();
+    function tick(now) {
+      const elapsed = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - elapsed, 3);
+      const cur = Math.round(end * eased);
+      el.textContent = cur.toLocaleString('id-ID') + suffix;
+      if (elapsed < 1) {
+        requestAnimationFrame(tick);
+      } else {
+        el.textContent = end.toLocaleString('id-ID') + suffix;
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
   function renderDashboard() {
     const list = AppState.ppks;
     const total = list.length;
@@ -1081,16 +1114,16 @@
     const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
     const mapped = list.filter((r) => parseCoord(r.latitude) != null && parseCoord(r.longitude) != null);
 
-    document.getElementById('kpi-total').textContent = total.toLocaleString('id-ID');
+    animateKpiValue('kpi-total', total);
     document.getElementById('kpi-mapped-sub').textContent = `${mapped.length.toLocaleString('id-ID')} dari ${total.toLocaleString('id-ID')} terpetakan GPS`;
-    document.getElementById('kpi-anak').textContent = counts.anak.toLocaleString('id-ID');
-    document.getElementById('kpi-anak-pct').textContent = `${pct(counts.anak)}%`;
-    document.getElementById('kpi-lansia').textContent = counts.lansia.toLocaleString('id-ID');
-    document.getElementById('kpi-lansia-pct').textContent = `${pct(counts.lansia)}%`;
-    document.getElementById('kpi-ketunaan').textContent = counts.ketunaan.toLocaleString('id-ID');
-    document.getElementById('kpi-ketunaan-pct').textContent = `${pct(counts.ketunaan)}%`;
-    document.getElementById('kpi-rentan').textContent = counts.rentan.toLocaleString('id-ID');
-    document.getElementById('kpi-rentan-pct').textContent = `${pct(counts.rentan)}%`;
+    animateKpiValue('kpi-anak', counts.anak);
+    animateKpiValue('kpi-anak-pct', pct(counts.anak), '%');
+    animateKpiValue('kpi-lansia', counts.lansia);
+    animateKpiValue('kpi-lansia-pct', pct(counts.lansia), '%');
+    animateKpiValue('kpi-ketunaan', counts.ketunaan);
+    animateKpiValue('kpi-ketunaan-pct', pct(counts.ketunaan), '%');
+    animateKpiValue('kpi-rentan', counts.rentan);
+    animateKpiValue('kpi-rentan-pct', pct(counts.rentan), '%');
 
     // AI Insight tekstual otomatis
     const insightEl = document.getElementById('ai-insight-text');
@@ -1156,6 +1189,7 @@
         responsive: true,
         maintainAspectRatio: false,
         cutout: '66%',
+        animation: { duration: 850, easing: 'easeOutQuart' },
         plugins: { legend: { display: false }, tooltip: { enabled: total > 0 } }
       }
     });
@@ -1187,6 +1221,7 @@
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: { duration: 850, easing: 'easeOutQuart' },
         plugins: { legend: { display: false } },
         scales: {
           x: { grid: { display: false }, ticks: { color: textMuted, font: { size: 10 } } },
@@ -1238,6 +1273,7 @@
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: { duration: 850, easing: 'easeOutQuart' },
         plugins: { legend: { display: false } },
         scales: {
           x: { grid: { display: false }, ticks: { color: textMuted, font: { size: 9.5 }, maxRotation: 40 } },
