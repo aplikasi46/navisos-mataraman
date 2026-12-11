@@ -1118,18 +1118,18 @@
   function renderCharts() {
     if (!window.Chart) return;
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const textMuted = isDark ? '#A5A2C4' : '#64748B';
-    const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(30,27,75,0.06)';
+    const textMuted = isDark ? '#A1A1AA' : '#71717A';
+    const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(24,24,27,0.06)';
     const list = AppState.ppks;
 
-    // 1. Donut Chart: 4 Kelompok PPKS (Bottom Legend sesuai Referensi)
+    // 1. Donut Chart: 4 Kelompok PPKS (Palet Multi-Warna Referensi Mailum)
     const donutData = [
       list.filter((r) => r.kelompokPpks === 'Kelompok Anak').length,
       list.filter((r) => r.kelompokPpks === 'Kelompok Lanjut Usia & Disabilitas').length,
       list.filter((r) => r.kelompokPpks === 'Kelompok Ketunaan Sosial & Penyimpangan Perilaku').length,
       list.filter((r) => r.kelompokPpks === 'Kelompok Kerentanan Sosial, Keluarga & Bencana').length
     ];
-    const donutColors = ['#0EA5E9', '#4F46E5', '#EA580C', '#0D9488'];
+    const donutColors = ['#2563EB', '#5B21B6', '#F97316', '#16A34A'];
     const donutLabels = ['Anak', 'Lansia & Disabilitas', 'Ketunaan Sosial', 'Kerentanan & Bencana'];
     const total = donutData.reduce((a, b) => a + b, 0);
 
@@ -1147,7 +1147,7 @@
         labels: donutLabels,
         datasets: [{
           data: total ? donutData : [1],
-          backgroundColor: total ? donutColors : [isDark ? '#272349' : '#EAE7F5'],
+          backgroundColor: total ? donutColors : [isDark ? '#272934' : '#ECEEF2'],
           borderWidth: 0,
           borderRadius: 4
         }]
@@ -1160,7 +1160,7 @@
       }
     });
 
-    // 2. Bar Chart: 7 Program Bantuan
+    // 2. Bar Chart: 7 Program Bantuan (Multi-Color Bars ala Referensi Mailum)
     const aidLabels = ['PKH', 'BPNT', 'BPJS (APBN)', 'BPJS (APBD)', 'RTLH', 'Sembako (APBD)', 'Lain-lain'];
     const aidFull = [
       'PKH', 'BPNT', 'BPJS (APBN)', 'BPJS (APBD)',
@@ -1169,6 +1169,7 @@
     const aidCounts = aidFull.map((name) =>
       list.filter((r) => (r.bantuanDiterima || '').split(',').map((s) => s.trim()).includes(name)).length
     );
+    const barPalette = ['#5B21B6', '#16A34A', '#F97316', '#2563EB', '#F59E0B', '#0D9488', '#7C3AED'];
 
     if (charts.bar) charts.bar.destroy();
     charts.bar = new Chart(document.getElementById('chart-bar-bantuan'), {
@@ -1178,7 +1179,7 @@
         datasets: [{
           label: 'Penerima',
           data: aidCounts,
-          backgroundColor: isDark ? '#8B5CF6' : '#4F46E5',
+          backgroundColor: barPalette,
           borderRadius: 6,
           maxBarThickness: 28
         }]
@@ -1225,12 +1226,12 @@
           {
             label: 'Total PPKS',
             data: ppksSeries,
-            borderColor: '#0EA5E9',
-            backgroundColor: 'rgba(14, 165, 233, 0.16)',
+            borderColor: '#F97316',
+            backgroundColor: 'rgba(249, 115, 22, 0.16)',
             fill: true,
             tension: 0.32,
-            pointRadius: 3,
-            pointBackgroundColor: '#0EA5E9'
+            pointRadius: 3.5,
+            pointBackgroundColor: '#F97316'
           }
         ]
       },
@@ -1249,13 +1250,13 @@
   function renderDashProgramList() {
     const total = AppState.ppks.length;
     const programs = [
-      { key: 'PKH', label: 'PKH', icon: 'wallet', bg: 'rgba(79,70,229,0.12)', fg: '#4F46E5' },
-      { key: 'BPNT', label: 'BPNT', icon: 'shopping-bag', bg: 'rgba(14,165,233,0.14)', fg: '#0284C7' },
+      { key: 'PKH', label: 'PKH', icon: 'wallet', bg: 'rgba(91,33,182,0.12)', fg: '#5B21B6' },
+      { key: 'BPNT', label: 'BPNT', icon: 'shopping-bag', bg: 'var(--secondary-soft)', fg: 'var(--secondary-text)' },
       { key: 'BPJS (APBN)', label: 'BPJS (APBN)', icon: 'heart-pulse', bg: 'var(--bg-tint)', fg: 'var(--primary)' },
-      { key: 'BPJS (APBD)', label: 'BPJS (APBD)', icon: 'shield-plus', bg: 'var(--secondary-soft)', fg: 'var(--secondary-text)' },
+      { key: 'BPJS (APBD)', label: 'BPJS (APBD)', icon: 'shield-plus', bg: 'rgba(37,99,235,0.12)', fg: '#2563EB' },
       { key: 'Rumah Tidak Layak Huni (RTLH)', label: 'Rumah Tidak Layak Huni (RTLH)', icon: 'home', bg: 'var(--warning-bg)', fg: 'var(--warning-text)' },
-      { key: 'Sembako (APBD)', label: 'Sembako (APBD)', icon: 'package', bg: 'rgba(14,165,233,0.12)', fg: '#0369A1' },
-      { key: 'Lain-lain', label: 'Lain-lain', icon: 'plus-circle', bg: 'var(--secondary-soft)', fg: 'var(--secondary-text)' }
+      { key: 'Sembako (APBD)', label: 'Sembako (APBD)', icon: 'package', bg: 'rgba(13,148,136,0.13)', fg: '#0D9488' },
+      { key: 'Lain-lain', label: 'Lain-lain', icon: 'plus-circle', bg: 'var(--bg-tint)', fg: 'var(--primary)' }
     ];
 
     const listEl = document.getElementById('dash-program-list');
@@ -1464,15 +1465,15 @@
   }
 
   function createPinIcon(kelompok) {
-    let color = '#4F46E5';
+    let color = '#5B21B6';
     if (kelompok === 'Kelompok Anak') {
-      color = '#0EA5E9';
+      color = '#2563EB';
     } else if (kelompok === 'Kelompok Lanjut Usia & Disabilitas') {
-      color = '#4F46E5';
+      color = '#5B21B6';
     } else if (kelompok === 'Kelompok Ketunaan Sosial & Penyimpangan Perilaku') {
-      color = '#EA580C';
+      color = '#F97316';
     } else if (kelompok === 'Kelompok Kerentanan Sosial, Keluarga & Bencana') {
-      color = '#0D9488';
+      color = '#16A34A';
     }
 
     return L.divIcon({
@@ -1796,8 +1797,8 @@
     if (accuracyMeters && accuracyMeters < 1000) {
       pickerAccuracyCircle = L.circle([lat, lng], {
         radius: accuracyMeters,
-        color: '#6D28D9',
-        fillColor: '#6D28D9',
+        color: '#F97316',
+        fillColor: '#F97316',
         fillOpacity: 0.12,
         weight: 1.5
       }).addTo(pickerMap);

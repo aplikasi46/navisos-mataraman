@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 
   <!-- Design System -->
-  <link rel="stylesheet" href="css/style.css?v=20261211a" />
+  <link rel="stylesheet" href="css/style.css?v=20261211b" />
 </head>
 <body>
   <!-- ======================================================================
@@ -34,9 +34,9 @@
       <div class="login-form-panel">
         <div class="login-brand">
           <div class="brand-logo-box" id="login-logo-box">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#6D28D9"/>
-              <circle cx="12" cy="9" r="3" fill="#14B8A6"/>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#FFFFFF"/>
+              <circle cx="12" cy="9" r="3" fill="#F97316"/>
             </svg>
           </div>
           <div>
@@ -142,9 +142,9 @@
       <div class="sidebar-top">
         <div class="sidebar-brand">
           <div class="brand-logo-box" id="sidebar-logo-box" style="width:36px;height:36px;border-radius:10px;">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#6D28D9"/>
-              <circle cx="12" cy="9" r="3" fill="#14B8A6"/>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#FFFFFF"/>
+              <circle cx="12" cy="9" r="3" fill="#F97316"/>
             </svg>
           </div>
           <div style="min-width:0;">
@@ -221,9 +221,9 @@
         <div class="topbar-left">
           <div class="mobile-brand-mini">
             <div class="brand-logo-box" style="width:34px;height:34px;border-radius:9px;">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#6D28D9"/>
-                <circle cx="12" cy="9" r="3" fill="#14B8A6"/>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" fill="#FFFFFF"/>
+                <circle cx="12" cy="9" r="3" fill="#F97316"/>
               </svg>
             </div>
           </div>
@@ -285,67 +285,67 @@
           <!-- 5-Card KPI Grid -->
           <div class="kpi-grid-5" id="dash-kpi-grid" style="margin-top:0;">
             <div class="kpi-hero-card">
-              <div class="kpi-sub-head" style="color:rgba(255,255,255,0.9);">
+              <div class="kpi-sub-head">
                 <span>Total PPKS Terdata</span>
-                <span class="kpi-sub-icon" style="background:rgba(255,255,255,0.2);color:#fff;box-shadow:none;">
-                  <i data-lucide="users" style="width:15px;height:15px;"></i>
+                <span class="kpi-sub-icon">
+                  <i data-lucide="users" style="width:16px;height:16px;"></i>
                 </span>
               </div>
               <div>
-                <div class="kpi-sub-value tabular-nums" style="color:#fff;" id="kpi-total">0</div>
-                <div class="kpi-sub-caption" style="color:rgba(255,255,255,0.85);" id="kpi-mapped-sub">0 dari 0 terpetakan GPS</div>
+                <div class="kpi-sub-value tabular-nums" id="kpi-total">0</div>
+                <div class="kpi-sub-caption" id="kpi-mapped-sub">0 dari 0 terpetakan GPS</div>
               </div>
             </div>
 
             <div class="card kpi-stat-card">
               <div class="kpi-sub-head">
                 <span>Kelompok Anak</span>
-                <span class="kpi-sub-icon" style="background:rgba(14,165,233,0.14);color:#0284C7;">
-                  <i data-lucide="baby" style="width:15px;height:15px;"></i>
+                <span class="kpi-sub-icon">
+                  <i data-lucide="baby" style="width:16px;height:16px;"></i>
                 </span>
               </div>
               <div>
                 <div class="kpi-sub-value tabular-nums" id="kpi-anak">0</div>
-                <div class="kpi-sub-caption"><span id="kpi-anak-pct">0%</span> dari total</div>
+                <div class="kpi-sub-caption">&#9650; <span id="kpi-anak-pct">0%</span> dari total</div>
               </div>
             </div>
 
             <div class="card kpi-stat-card">
               <div class="kpi-sub-head">
                 <span>Lansia &amp; Disabilitas</span>
-                <span class="kpi-sub-icon" style="background:rgba(79,70,229,0.12);color:#4F46E5;">
-                  <i data-lucide="heart-handshake" style="width:15px;height:15px;"></i>
+                <span class="kpi-sub-icon">
+                  <i data-lucide="heart-handshake" style="width:16px;height:16px;"></i>
                 </span>
               </div>
               <div>
                 <div class="kpi-sub-value tabular-nums" id="kpi-lansia">0</div>
-                <div class="kpi-sub-caption"><span id="kpi-lansia-pct">0%</span> dari total</div>
+                <div class="kpi-sub-caption">&#9650; <span id="kpi-lansia-pct">0%</span> dari total</div>
               </div>
             </div>
 
             <div class="card kpi-stat-card">
               <div class="kpi-sub-head">
                 <span>Ketunaan Sosial</span>
-                <span class="kpi-sub-icon" style="background:rgba(234,88,12,0.14);color:#EA580C;">
-                  <i data-lucide="shield-alert" style="width:15px;height:15px;"></i>
+                <span class="kpi-sub-icon">
+                  <i data-lucide="shield-alert" style="width:16px;height:16px;"></i>
                 </span>
               </div>
               <div>
                 <div class="kpi-sub-value tabular-nums" id="kpi-ketunaan">0</div>
-                <div class="kpi-sub-caption"><span id="kpi-ketunaan-pct">0%</span> dari total</div>
+                <div class="kpi-sub-caption">&#9650; <span id="kpi-ketunaan-pct">0%</span> dari total</div>
               </div>
             </div>
 
             <div class="card kpi-stat-card">
               <div class="kpi-sub-head">
                 <span>Kerentanan &amp; Bencana</span>
-                <span class="kpi-sub-icon" style="background:var(--secondary-soft);color:var(--secondary-text);">
-                  <i data-lucide="home" style="width:15px;height:15px;"></i>
+                <span class="kpi-sub-icon">
+                  <i data-lucide="home" style="width:16px;height:16px;"></i>
                 </span>
               </div>
               <div>
                 <div class="kpi-sub-value tabular-nums" id="kpi-rentan">0</div>
-                <div class="kpi-sub-caption"><span id="kpi-rentan-pct">0%</span> dari total</div>
+                <div class="kpi-sub-caption">&#9650; <span id="kpi-rentan-pct">0%</span> dari total</div>
               </div>
             </div>
           </div>
@@ -480,10 +480,10 @@
 
             <div class="peta-legend-strip">
               <div class="peta-legend-items">
-                <span><i class="legend-dot" style="background:#0EA5E9;"></i>Anak (7 jenis)</span>
-                <span><i class="legend-dot" style="background:#4F46E5;"></i>Lansia &amp; Disabilitas (2 jenis)</span>
-                <span><i class="legend-dot" style="background:#EA580C;"></i>Ketunaan Sosial (11 jenis)</span>
-                <span><i class="legend-dot" style="background:#0D9488;"></i>Kerentanan &amp; Bencana (6 jenis)</span>
+                <span><i class="legend-dot" style="background:#2563EB;"></i>Anak (7 jenis)</span>
+                <span><i class="legend-dot" style="background:#5B21B6;"></i>Lansia &amp; Disabilitas (2 jenis)</span>
+                <span><i class="legend-dot" style="background:#F97316;"></i>Ketunaan Sosial (11 jenis)</span>
+                <span><i class="legend-dot" style="background:#16A34A;"></i>Kerentanan &amp; Bencana (6 jenis)</span>
                 <span id="peta-legend-anchor"><i class="legend-dot" style="background:#DC2626;"></i>Kantor Kec. Mataraman</span>
               </div>
               <div style="font-size:12.5px;font-weight:600;color:var(--primary);">
@@ -1722,6 +1722,6 @@
 
   <!-- App Config & Logic -->
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=20261211a"></script>
+  <script src="js/app.js?v=20261211b"></script>
 </body>
 </html>
