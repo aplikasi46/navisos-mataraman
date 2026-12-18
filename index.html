@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 
   <!-- Design System -->
-  <link rel="stylesheet" href="css/style.css?v=20261211e" />
+  <link rel="stylesheet" href="css/style.css?v=20261218a" />
   <script>
     (function () {
       try {
@@ -1093,7 +1093,7 @@
                 </select>
                 <div class="search-box" style="max-width:340px;">
                   <i data-lucide="search"></i>
-                  <input id="doc-search" type="search" class="search-input" placeholder="Cari nomor, template, atau desa..." aria-label="Cari arsip dokumen" />
+                  <input id="doc-search" type="search" class="search-input" placeholder="Cari ID dokumen, template, atau desa..." aria-label="Cari arsip dokumen" />
                 </div>
               </div>
             </div>
@@ -1103,7 +1103,7 @@
                 <table class="navisos-table" aria-label="Tabel Arsip Dokumen Resmi">
                   <thead>
                     <tr>
-                      <th>Nomor / ID</th>
+                      <th>ID Dokumen</th>
                       <th>Template &amp; Wilayah</th>
                       <th>Status &amp; TTD</th>
                       <th style="text-align:right;">Aksi</th>
@@ -1138,7 +1138,7 @@
                 <table class="navisos-table" aria-label="Tabel Template Dokumen">
                   <thead>
                     <tr>
-                      <th>Kode &amp; Nama Template</th>
+                      <th>Nama Template</th>
                       <th>Cakupan</th>
                       <th>Engine</th>
                       <th>Skema Terpindai</th>
@@ -1581,8 +1581,8 @@
           <input type="hidden" id="de-tpl-id" />
           <div class="form-row-2">
             <div class="form-group">
-              <label class="form-label" for="de-tpl-kode">Kode Penomoran <span style="color:var(--danger);">*</span></label>
-              <input id="de-tpl-kode" type="text" class="form-control" placeholder="NVS-PPKS" required />
+              <label class="form-label" for="de-tpl-nama">Nama Template <span style="color:var(--danger);">*</span></label>
+              <input id="de-tpl-nama" type="text" class="form-control" placeholder="Misal: Laporan Data PPKS" required />
             </div>
             <div class="form-group">
               <label class="form-label" for="de-tpl-engine">Engine Template</label>
@@ -1592,10 +1592,6 @@
                 <option value="slides">Google Slides</option>
               </select>
             </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="de-tpl-nama">Nama Template <span style="color:var(--danger);">*</span></label>
-            <input id="de-tpl-nama" type="text" class="form-control" placeholder="Misal: Laporan Data PPKS Bulanan" required />
           </div>
           <div class="form-row-2">
             <div class="form-group">
@@ -1745,6 +1741,6 @@
 
   <!-- App Config & Logic -->
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=20261211e"></script>
+  <script src="js/app.js?v=20261218a"></script>
 </body>
 </html>

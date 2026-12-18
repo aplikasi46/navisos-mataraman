@@ -3289,7 +3289,9 @@
       return;
     }
 
-    const customFields = (tpl.bidang || []).filter((f) => !f.autoWilayah);
+    const customFields = (tpl.bidang || []).filter((f) =>
+      !f.autoWilayah && !['NOMOR', 'TUJUAN', 'ISI', 'PERIHAL'].includes(String(f.kunci || '').toUpperCase())
+    );
     if (!customFields.length) {
       box.innerHTML = '<div style="grid-column:1/-1;color:var(--secondary-text);font-size:13px;">Seluruh data pada template ini terisi otomatis dari database PPKS wilayah &amp; otoritas server.</div>';
       return;
@@ -3456,7 +3458,7 @@
     const rows = AppState.docEngine.dokumen.filter((d) => {
       if (statusFilter && d.status !== statusFilter) return false;
       const tpl = tplMap.get(d.templateId);
-      const hay = `${d.id} ${d.nomor} ${d.desa} ${tpl ? tpl.nama : ''}`.toLowerCase();
+      const hay = `${d.id} ${d.desa} ${tpl ? tpl.nama : ''}`.toLowerCase();
       return !q || hay.includes(q);
     });
 
@@ -3496,8 +3498,8 @@
       return `
         <tr>
           <td>
-            <strong style="color:var(--primary);">${escapeHtml(d.nomor && d.nomor !== '-' ? d.nomor : d.id)}</strong>
-            <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(d.id)}</div>
+            <strong style="color:var(--primary);">${escapeHtml(d.id)}</strong>
+            <div style="font-size:11px;color:var(--text-muted);">${escapeHtml((d.terbit || d.dibuat || '').slice(0, 10))}</div>
           </td>
           <td>
             <strong>${escapeHtml(tpl ? tpl.nama : d.templateId)}</strong>
@@ -3581,9 +3583,7 @@
     body.querySelectorAll('[data-de-del-doc]').forEach((b) => {
       b.addEventListener('click', () => {
         const docId = b.getAttribute('data-de-del-doc');
-        const doc = AppState.docEngine.dokumen.find((x) => x.id === docId);
-        const label = doc && doc.nomor && doc.nomor !== '-' ? doc.nomor : docId;
-        document.getElementById('confirm-message').textContent = `Hapus permanen laporan "${label}"? File PDF terkait di Drive juga akan dipindahkan ke sampah.`;
+        document.getElementById('confirm-message').textContent = `Hapus permanen laporan "${docId}"? File PDF terkait di Drive juga akan dipindahkan ke sampah.`;
         AppState.confirmCallback = async () => {
           try {
             const res = await apiPost('deHapusDokumen', { dokumenId: docId });
@@ -3612,8 +3612,7 @@
     body.innerHTML = rows.map((t) => `
       <tr>
         <td>
-          <strong style="color:var(--primary);">${escapeHtml(t.kode)}</strong>
-          <div>${escapeHtml(t.nama)}</div>
+          <strong>${escapeHtml(t.nama)}</strong>
         </td>
         <td>
           <span class="badge badge-neutral">${escapeHtml(t.cakupan)}</span>
@@ -3692,9 +3691,10 @@
   }
 
   function openDeTemplateModal(tpl = null) {
-    document.getElementById('de-tpl-modal-title').textContent = tpl ? `Edit Template — ${tpl.kode}` : 'Tambah Template Dokumen';
-    document.getElementById('de-tpl-id').value = tpl ? tpl.id : '';
-    document.getElementById('de-tpl-kode').value = tpl ? tpl.kode : 'NVS-PPKS';
+    document.getElementById('de-tpl-modal-title').textContent = tpl ? 'Edit Template Dokumen' : 'Tambah Template Dokumen';
+    const idEl = document.getElementById('de-tpl-id');
+    idEl.value = tpl ? tpl.id : '';
+    idEl.dataset.kode = tpl ? tpl.kode : 'NVS-LAP-DOC';
     document.getElementById('de-tpl-nama').value = tpl ? tpl.nama : '';
     document.getElementById('de-tpl-engine').value = tpl ? tpl.engine : 'docs';
     document.getElementById('de-tpl-cakupan').value = tpl ? tpl.cakupan : 'SEMUA';
@@ -3707,9 +3707,10 @@
 
   async function handleDeTemplateSubmit(e) {
     e.preventDefault();
+    const idEl = document.getElementById('de-tpl-id');
     const payload = {
-      id: document.getElementById('de-tpl-id').value,
-      kode: document.getElementById('de-tpl-kode').value.trim(),
+      id: idEl.value,
+      kode: idEl.dataset.kode || 'NVS-LAP-DOC',
       nama: document.getElementById('de-tpl-nama').value.trim(),
       engine: document.getElementById('de-tpl-engine').value,
       cakupan: document.getElementById('de-tpl-cakupan').value,
