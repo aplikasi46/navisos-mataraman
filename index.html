@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 
   <!-- Design System -->
-  <link rel="stylesheet" href="css/style.css?v=20261218a" />
+  <link rel="stylesheet" href="css/style.css?v=20261219a" />
   <script>
     (function () {
       try {
@@ -987,196 +987,132 @@
         </section>
 
         <!-- ================================================================
-             SECTION 6B: DOKUMEN & LAPORAN RESMI (GAS Doc Engine)
+             SECTION 6B: DOKUMEN & LAPORAN (Cetak Biasa, PDF, Excel + Kop Desa)
              ================================================================ -->
         <section id="section-dokumen" class="spa-section" data-no-tamu="true">
           <div class="page-header">
             <div>
-              <div class="page-eyebrow">GAS Doc Engine &bull; <span id="doc-eyebrow-scope">Kecamatan Mataraman</span></div>
-              <h1 class="page-title">Cetak Laporan &amp; Template Dokumen Resmi</h1>
-              <p class="page-subtitle">Cetak laporan resmi sesuai format template desa masing-masing atau tingkat Kecamatan lengkap dengan TTD pejabat.</p>
+              <div class="page-eyebrow">Laporan Wilayah &bull; <span id="doc-eyebrow-scope">Kecamatan Mataraman</span></div>
+              <h1 class="page-title">Dokumen &amp; Cetak Laporan PPKS</h1>
+              <p class="page-subtitle">Cetak laporan resmi dengan Kop Surat masing-masing Desa atau Kecamatan dalam format Cetak Biasa, PDF, maupun Excel (.xlsx) tanpa kolom NIK.</p>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;">
-              <button type="button" id="btn-doc-refresh" class="btn btn-soft btn-sm">
-                <i data-lucide="refresh-cw" style="width:15px;height:15px;"></i>
-                <span>Sinkron Doc Engine</span>
+            <div class="rep-header-actions">
+              <button type="button" id="rep-toggle-kop-btn" class="btn btn-soft btn-sm">
+                <i data-lucide="building-2" style="width:15px;height:15px;"></i>
+                <span>Atur Kop Surat Desa</span>
+              </button>
+              <button type="button" id="rep-btn-print" class="btn btn-outline btn-sm">
+                <i data-lucide="printer" style="width:15px;height:15px;"></i>
+                <span>Cetak Laporan Biasa</span>
+              </button>
+              <button type="button" id="rep-btn-pdf" class="btn btn-pdf btn-sm">
+                <i data-lucide="file-text" style="width:15px;height:15px;"></i>
+                <span>Unduh PDF</span>
+              </button>
+              <button type="button" id="rep-btn-excel" class="btn btn-excel btn-sm">
+                <i data-lucide="file-spreadsheet" style="width:15px;height:15px;"></i>
+                <span>Unduh Excel (.xlsx)</span>
               </button>
             </div>
           </div>
 
-          <div class="master-tabs" role="tablist">
-            <button type="button" class="tab-pill active" data-doc-tab="BUAT">
-              <i data-lucide="file-plus-2" style="width:15px;height:15px;"></i>
-              <span>Buat &amp; Cetak Dokumen</span>
-            </button>
-            <button type="button" class="tab-pill" data-doc-tab="ARSIP">
-              <i data-lucide="archive" style="width:15px;height:15px;"></i>
-              <span>Arsip &amp; Terbit (<span id="doc-count-arsip">0</span>)</span>
-            </button>
-            <button type="button" class="tab-pill" data-doc-tab="TEMPLATE" data-kecamatan-only="true">
-              <i data-lucide="settings-2" style="width:15px;height:15px;"></i>
-              <span>Kelola Template &amp; Pejabat TTD</span>
-            </button>
-          </div>
-
-          <!-- Panel 1: Buat & Cetak Dokumen -->
-          <div id="doc-panel-buat">
-            <div class="card">
-              <div class="form-section-head">
-                <div class="mini-stat-icon"><i data-lucide="file-text" style="width:18px;height:18px;"></i></div>
-                <div>
-                  <h2 class="card-title" id="doc-form-title">Formulir Dokumen &amp; Laporan Wilayah</h2>
-                  <p class="card-subtitle">Isian formulir otomatis menyesuaikan placeholder dari template yang dipilih.</p>
-                </div>
+          <!-- Panel Filter Laporan -->
+          <div class="card rep-filter-card">
+            <div class="rep-filter-grid">
+              <div class="form-group">
+                <label class="form-label" for="rep-select-wilayah">Wilayah &amp; Kop Surat</label>
+                <select id="rep-select-wilayah" class="form-control"></select>
               </div>
-
-              <form id="doc-generate-form">
-                <input type="hidden" id="doc-edit-id" />
-                <div class="form-row-2">
-                  <div class="form-group">
-                    <label class="form-label" for="doc-select-wilayah">Wilayah Laporan (Desa / Kecamatan) <span style="color:var(--danger);">*</span></label>
-                    <select id="doc-select-wilayah" class="form-control" required></select>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="doc-select-template">Format / Template Dokumen <span style="color:var(--danger);">*</span></label>
-                    <select id="doc-select-template" class="form-control" required></select>
-                  </div>
-                </div>
-
-                <div class="form-row-2">
-                  <div class="form-group">
-                    <label class="form-label" for="doc-select-kelompok">Filter Kelompok PPKS</label>
-                    <select id="doc-select-kelompok" class="form-control"></select>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="doc-select-jenis">Filter Jenis PPKS (Per Jenis)</label>
-                    <select id="doc-select-jenis" class="form-control"></select>
-                  </div>
-                </div>
-
-                <div class="de-summary-strip" id="doc-wilayah-preview">
-                  Memuat ringkasan data PPKS wilayah...
-                </div>
-
-                <div id="doc-dynamic-fields" class="de-dynamic-grid"></div>
-
-                <div id="doc-signer-wrap" class="de-signer-box hidden">
-                  <div style="font-weight:600;font-size:13px;margin-bottom:8px;">Pejabat Penanda Tangan Dokumen</div>
-                  <div id="doc-signer-slots" class="form-row-2"></div>
-                </div>
-
-                <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border-subtle);">
-                  <button type="button" id="btn-doc-reset-form" class="btn btn-outline">Reset Draf</button>
-                  <button type="button" id="btn-doc-save-draft" class="btn btn-soft">
-                    <i data-lucide="save" style="width:15px;height:15px;"></i>
-                    <span>Simpan Draf</span>
-                  </button>
-                  <button type="submit" id="btn-doc-submit-publish" class="btn btn-primary">
-                    <i data-lucide="printer" style="width:15px;height:15px;"></i>
-                    <span>Proses / Terbitkan PDF</span>
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-
-          <!-- Panel 2: Arsip & Riwayat Dokumen -->
-          <div id="doc-panel-arsip" class="hidden">
-            <div class="toolbar-card">
-              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;flex:1;">
-                <select id="doc-filter-status" class="form-control" style="width:auto;min-width:170px;" aria-label="Filter Status Dokumen">
-                  <option value="">Semua Status</option>
-                  <option value="DRAF">DRAF</option>
-                  <option value="MENUNGGU_TTD">MENUNGGU_TTD</option>
-                  <option value="TERBIT">TERBIT (Beku &amp; Resmi)</option>
-                  <option value="DITARIK">DITARIK</option>
+              <div class="form-group">
+                <label class="form-label" for="rep-select-kelompok">Kelompok PPKS</label>
+                <select id="rep-select-kelompok" class="form-control"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="rep-select-jenis">Jenis PPKS</label>
+                <select id="rep-select-jenis" class="form-control"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="rep-select-bantuan">Program Bantuan</label>
+                <select id="rep-select-bantuan" class="form-control"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="rep-input-tanggal">Tanggal Laporan</label>
+                <input id="rep-input-tanggal" type="date" class="form-control" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="rep-select-orientasi">Orientasi Cetak / PDF</label>
+                <select id="rep-select-orientasi" class="form-control">
+                  <option value="landscape">Landscape (Mendatar)</option>
+                  <option value="portrait">Portrait (Tegak)</option>
                 </select>
-                <div class="search-box" style="max-width:340px;">
-                  <i data-lucide="search"></i>
-                  <input id="doc-search" type="search" class="search-input" placeholder="Cari ID dokumen, template, atau desa..." aria-label="Cari arsip dokumen" />
-                </div>
               </div>
             </div>
-
-            <div class="card">
-              <div class="table-wrap">
-                <table class="navisos-table" aria-label="Tabel Arsip Dokumen Resmi">
-                  <thead>
-                    <tr>
-                      <th>ID Dokumen</th>
-                      <th>Template &amp; Wilayah</th>
-                      <th>Status &amp; TTD</th>
-                      <th style="text-align:right;">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody id="doc-table-body"></tbody>
-                </table>
-              </div>
+            <div class="form-group" style="margin-bottom:0;margin-top:12px;">
+              <label class="form-label" for="rep-input-judul">Judul Laporan</label>
+              <input id="rep-input-judul" type="text" class="form-control" value="LAPORAN DATA PEMERLU PELAYANAN KESEJAHTERAAN SOSIAL (PPKS)" placeholder="Masukkan judul laporan..." />
             </div>
           </div>
 
-          <!-- Panel 3: Kelola Template & Pejabat TTD (Khusus ADMIN_KECAMATAN) -->
-          <div id="doc-panel-template" class="hidden" data-kecamatan-only="true">
-            <div class="card" style="margin-bottom:18px;">
-              <div class="card-head" style="flex-wrap:wrap;gap:10px;">
-                <div>
-                  <h2 class="card-title">Daftar Template Dokumen (Google Docs / Sheets / Slides)</h2>
-                  <p class="card-subtitle">Template = Skema: cukup tambah <code>{{PLACEHOLDER}}</code> di template lalu klik Pindai Ulang.</p>
-                </div>
-                <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                  <button type="button" id="btn-de-create-starter" class="btn btn-soft btn-sm">
-                    <i data-lucide="sparkles" style="width:15px;height:15px;"></i>
-                    <span>Buat Template Contoh (Docs &amp; Sheets)</span>
-                  </button>
-                  <button type="button" id="btn-de-add-template" class="btn btn-primary btn-sm">
-                    <i data-lucide="plus" style="width:15px;height:15px;"></i>
-                    <span>Tambah Template</span>
-                  </button>
-                </div>
-              </div>
-              <div class="table-wrap">
-                <table class="navisos-table" aria-label="Tabel Template Dokumen">
-                  <thead>
-                    <tr>
-                      <th>Nama Template</th>
-                      <th>Cakupan</th>
-                      <th>Engine</th>
-                      <th>Skema Terpindai</th>
-                      <th>Versi</th>
-                      <th style="text-align:right;">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody id="de-template-table-body"></tbody>
-                </table>
+          <!-- Editor Kop Surat & Penanda Tangan (Collapsible) -->
+          <div id="rep-kop-editor" class="card rep-kop-editor hidden">
+            <div class="form-section-head">
+              <div class="mini-stat-icon"><i data-lucide="stamp" style="width:18px;height:18px;"></i></div>
+              <div>
+                <h2 class="card-title">Pengaturan Kop Surat &amp; Penanda Tangan: <span id="rep-kop-wilayah-label">Kecamatan Mataraman</span></h2>
+                <p class="card-subtitle">Tersimpan permanen di database untuk wilayah yang dipilih dan otomatis digunakan saat Cetak Biasa, PDF, maupun Excel.</p>
               </div>
             </div>
+            <div class="rep-kop-grid">
+              <div class="form-group">
+                <label class="form-label" for="rep-kop-baris1">Baris 1 Kop (Kabupaten)</label>
+                <input id="rep-kop-baris1" type="text" class="form-control" placeholder="PEMERINTAH KABUPATEN BANJAR" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="rep-kop-baris2">Baris 2 Kop (Kecamatan)</label>
+                <input id="rep-kop-baris2" type="text" class="form-control" placeholder="KECAMATAN MATARAMAN" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="rep-kop-baris3">Baris 3 Kop (Nama Desa / Kosongkan untuk Kecamatan)</label>
+                <input id="rep-kop-baris3" type="text" class="form-control" placeholder="DESA PEMATANG DANAU" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="rep-kop-alamat">Alamat Kantor Desa / Kecamatan</label>
+                <input id="rep-kop-alamat" type="text" class="form-control" placeholder="Alamat : Jl. ... Kec. Mataraman Kab. Banjar KP 70672" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="rep-kop-kontak">Kontak / Email / Telp (Opsional)</label>
+                <input id="rep-kop-kontak" type="text" class="form-control" placeholder="Telp / Email / Website (opsional)" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="rep-kop-jabatan">Jabatan Penanda Tangan</label>
+                <input id="rep-kop-jabatan" type="text" class="form-control" placeholder="Pambakal ... / Camat Mataraman," />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="rep-kop-nama">Nama Lengkap &amp; Gelar Penanda Tangan</label>
+                <input id="rep-kop-nama" type="text" class="form-control" placeholder="Nama lengkap pejabat..." />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="rep-kop-nip">NIP / NRP (Opsional)</label>
+                <input id="rep-kop-nip" type="text" class="form-control tabular-nums" placeholder="NIP. ..." />
+              </div>
+            </div>
+            <div class="rep-kop-actions">
+              <button type="button" id="rep-kop-reset-btn" class="btn btn-outline btn-sm">Gunakan Default Wilayah</button>
+              <button type="button" id="rep-kop-save-btn" class="btn btn-primary btn-sm">
+                <i data-lucide="save" style="width:15px;height:15px;"></i>
+                <span>Simpan Kop Surat Desa</span>
+              </button>
+            </div>
+          </div>
 
-            <div class="card">
-              <div class="card-head" style="flex-wrap:wrap;gap:10px;">
-                <div>
-                  <h2 class="card-title">Pejabat Penanda Tangan</h2>
-                  <p class="card-subtitle">Pejabat tingkat Kecamatan maupun Kepala Desa / Sekretaris Desa untuk slot <code>{{NAMA_PEJABAT_n}}</code>.</p>
-                </div>
-                <button type="button" id="btn-de-add-pejabat" class="btn btn-primary btn-sm">
-                  <i data-lucide="user-plus" style="width:15px;height:15px;"></i>
-                  <span>Tambah Pejabat TTD</span>
-                </button>
-              </div>
-              <div class="table-wrap">
-                <table class="navisos-table" aria-label="Tabel Pejabat Penanda Tangan">
-                  <thead>
-                    <tr>
-                      <th>Nama &amp; Gelar</th>
-                      <th>Jabatan &amp; NIP</th>
-                      <th>Wilayah</th>
-                      <th>Status</th>
-                      <th style="text-align:right;">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody id="de-pejabat-table-body"></tbody>
-                </table>
-              </div>
-            </div>
+          <!-- Status Ringkasan & Pratinjau Kertas A4 -->
+          <div class="rep-summary-bar">
+            <div id="rep-summary-badge" class="rep-summary-text">Memuat pratinjau laporan...</div>
+            <span class="badge badge-info">Privasi NIK Aktif (Tanpa NIK)</span>
+          </div>
+
+          <div class="rep-preview-stage">
+            <div id="rep-paper-preview" class="rep-paper rep-paper-landscape"></div>
           </div>
         </section>
 
@@ -1567,165 +1503,7 @@
     </div>
   </div>
 
-  <!-- Doc Engine: Template Modal -->
-  <div id="modal-de-template" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="de-tpl-modal-title">
-    <div class="modal-panel modal-sm">
-      <div class="modal-header">
-        <h2 class="card-title" id="de-tpl-modal-title">Kelola Template Dokumen</h2>
-        <button type="button" class="btn-icon" data-close-modal="modal-de-template" aria-label="Tutup">
-          <i data-lucide="x" style="width:18px;height:18px;"></i>
-        </button>
-      </div>
-      <form id="de-template-form">
-        <div class="modal-body">
-          <input type="hidden" id="de-tpl-id" />
-          <div class="form-row-2">
-            <div class="form-group">
-              <label class="form-label" for="de-tpl-nama">Nama Template <span style="color:var(--danger);">*</span></label>
-              <input id="de-tpl-nama" type="text" class="form-control" placeholder="Misal: Laporan Data PPKS" required />
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="de-tpl-engine">Engine Template</label>
-              <select id="de-tpl-engine" class="form-control">
-                <option value="docs">Google Docs</option>
-                <option value="sheets">Google Sheets</option>
-                <option value="slides">Google Slides</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-row-2">
-            <div class="form-group">
-              <label class="form-label" for="de-tpl-cakupan">Cakupan Template</label>
-              <select id="de-tpl-cakupan" class="form-control">
-                <option value="SEMUA">Semua (Desa &amp; Kecamatan)</option>
-                <option value="DESA">Khusus Desa</option>
-                <option value="KECAMATAN">Khusus Kecamatan</option>
-              </select>
-            </div>
-            <div class="form-group hidden" id="wrap-de-tpl-desa">
-              <label class="form-label" for="de-tpl-desa">Desa Target (Opsional)</label>
-              <select id="de-tpl-desa" class="form-control"></select>
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="de-tpl-fileid">URL / ID File Google Drive Template <span style="color:var(--danger);">*</span></label>
-            <input id="de-tpl-fileid" type="text" class="form-control" placeholder="Tempel link Google Docs/Sheets/Slides..." required />
-            <p class="form-hint" style="margin-top:4px;">Gunakan placeholder <code>{{NAMA_FIELD}}</code>, <code>{{ #DAFTAR_PPKS }}</code>, <code>{{QR}}</code>, <code>{{NAMA_PEJABAT_1}}</code>.</p>
-          </div>
-          <div class="form-group" style="margin-bottom:0;">
-            <label class="form-label" for="de-tpl-aktif">Status</label>
-            <select id="de-tpl-aktif" class="form-control">
-              <option value="AKTIF">AKTIF</option>
-              <option value="NONAKTIF">NONAKTIF</option>
-            </select>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline" data-close-modal="modal-de-template">Batal</button>
-          <button type="submit" class="btn btn-primary">Simpan &amp; Pindai</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- Doc Engine: Pejabat TTD Modal -->
-  <div id="modal-de-pejabat" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="de-pj-modal-title">
-    <div class="modal-panel modal-sm">
-      <div class="modal-header">
-        <h2 class="card-title" id="de-pj-modal-title">Kelola Pejabat Penanda Tangan</h2>
-        <button type="button" class="btn-icon" data-close-modal="modal-de-pejabat" aria-label="Tutup">
-          <i data-lucide="x" style="width:18px;height:18px;"></i>
-        </button>
-      </div>
-      <form id="de-pejabat-form">
-        <div class="modal-body">
-          <input type="hidden" id="de-pj-id" />
-          <div class="form-row-2">
-            <div class="form-group">
-              <label class="form-label" for="de-pj-nama">Nama Pejabat <span style="color:var(--danger);">*</span></label>
-              <input id="de-pj-nama" type="text" class="form-control" required />
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="de-pj-gelar">Gelar (Opsional)</label>
-              <input id="de-pj-gelar" type="text" class="form-control" placeholder="S.Sos., M.AP" />
-            </div>
-          </div>
-          <div class="form-row-2">
-            <div class="form-group">
-              <label class="form-label" for="de-pj-jabatan">Jabatan <span style="color:var(--danger);">*</span></label>
-              <input id="de-pj-jabatan" type="text" class="form-control" placeholder="Camat / Pambakal" required />
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="de-pj-nip">NIP / NRP</label>
-              <input id="de-pj-nip" type="text" class="form-control tabular-nums" placeholder="197..." />
-            </div>
-          </div>
-          <div class="form-row-2">
-            <div class="form-group">
-              <label class="form-label" for="de-pj-cakupan">Cakupan Wilayah</label>
-              <select id="de-pj-cakupan" class="form-control">
-                <option value="KECAMATAN">Kecamatan Mataraman</option>
-                <option value="DESA">Pemerintah Desa</option>
-              </select>
-            </div>
-            <div class="form-group hidden" id="wrap-de-pj-desa">
-              <label class="form-label" for="de-pj-desa">Desa</label>
-              <select id="de-pj-desa" class="form-control"></select>
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="de-pj-email">Email Google (Opsional)</label>
-            <input id="de-pj-email" type="email" class="form-control" placeholder="pejabat@gmail.com" />
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="de-pj-spesimen">ID / URL File Spesimen TTD PNG (Opsional)</label>
-            <input id="de-pj-spesimen" type="text" class="form-control" placeholder="Opsional: Link Drive PNG TTD transparan" />
-          </div>
-          <div class="form-group" style="margin-bottom:0;">
-            <label class="form-label" for="de-pj-aktif">Status</label>
-            <select id="de-pj-aktif" class="form-control">
-              <option value="AKTIF">AKTIF</option>
-              <option value="NONAKTIF">NONAKTIF</option>
-            </select>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline" data-close-modal="modal-de-pejabat">Batal</button>
-          <button type="submit" class="btn btn-primary">Simpan Pejabat</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- Doc Engine: Persetujuan TTD Modal -->
-  <div id="modal-de-sign" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="de-sign-modal-title">
-    <div class="modal-panel modal-sm">
-      <div class="modal-header">
-        <h2 class="card-title" id="de-sign-modal-title">Persetujuan Penanda Tangan</h2>
-        <button type="button" class="btn-icon" data-close-modal="modal-de-sign" aria-label="Tutup">
-          <i data-lucide="x" style="width:18px;height:18px;"></i>
-        </button>
-      </div>
-      <form id="de-sign-form">
-        <div class="modal-body">
-          <input type="hidden" id="de-sign-doc-id" />
-          <div class="form-group">
-            <label class="form-label" for="de-sign-slot">Slot Penanda Tangan</label>
-            <select id="de-sign-slot" class="form-control"></select>
-          </div>
-          <div id="de-sign-pejabat-info" class="de-summary-strip" style="margin-bottom:14px;">-</div>
-          <div class="form-group" style="margin-bottom:0;">
-            <label class="form-label" for="de-sign-catatan">Catatan Persetujuan (Opsional)</label>
-            <input id="de-sign-catatan" type="text" class="form-control" placeholder="Catatan singkat persetujuan (opsional)" />
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline" data-close-modal="modal-de-sign">Batal</button>
-          <button type="submit" class="btn btn-primary">Setujui TTD</button>
-        </div>
-      </form>
-    </div>
-  </div>
+  <iframe id="rep-print-frame" title="Cetak Laporan NaviSos" class="rep-print-frame"></iframe>
 
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
@@ -1741,6 +1519,6 @@
 
   <!-- App Config & Logic -->
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=20261218a"></script>
+  <script src="js/app.js?v=20261219a"></script>
 </body>
 </html>

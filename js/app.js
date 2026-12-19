@@ -67,13 +67,8 @@
     pendingPdfDoc: null,
     pendingPdfName: 'Laporan_NaviSos.pdf',
     confirmCallback: null,
-    docEngine: {
-      loaded: false,
-      tab: 'BUAT',
-      templates: [],
-      pejabat: [],
-      dokumen: []
-    }
+    kopLaporan: [],
+    banjarLogoDataUrl: ''
   };
 
   // Map & Chart Handles
@@ -313,6 +308,7 @@
     if (Array.isArray(payload.ppks)) AppState.ppks = payload.ppks;
     if (Array.isArray(payload.logs)) AppState.logs = payload.logs;
     if (Array.isArray(payload.users)) AppState.users = payload.users;
+    if (Array.isArray(payload.kopLaporan)) AppState.kopLaporan = payload.kopLaporan;
   }
 
   // ==========================================================================
@@ -541,45 +537,30 @@
     });
     document.getElementById('user-form').addEventListener('submit', handleUserSubmit);
 
-    // GAS Doc Engine Events
-    document.querySelectorAll('[data-doc-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => switchDocEngineTab(btn.getAttribute('data-doc-tab')));
+    // Dokumen & Laporan (Cetak Biasa, PDF, Excel + Kop Surat Desa)
+    document.getElementById('rep-select-wilayah')?.addEventListener('change', () => {
+      loadKopToEditor();
+      renderReportSection();
     });
-    document.getElementById('btn-doc-refresh').addEventListener('click', () => loadDocEngine(true));
-    document.getElementById('doc-select-wilayah').addEventListener('change', () => {
-      renderDocWilayahSummary();
-      renderDocSignerSlots();
+    document.getElementById('rep-select-kelompok')?.addEventListener('change', () => {
+      populateFilterJenisDropdown('rep-select-kelompok', 'rep-select-jenis', 'Semua 26 Jenis PPKS');
+      renderReportSection();
     });
-    document.getElementById('doc-select-kelompok')?.addEventListener('change', () => {
-      populateFilterJenisDropdown('doc-select-kelompok', 'doc-select-jenis', 'Semua 26 Jenis PPKS');
-      renderDocWilayahSummary();
+    ['rep-select-jenis', 'rep-select-bantuan', 'rep-input-tanggal', 'rep-select-orientasi'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('change', renderReportSection);
     });
-    document.getElementById('doc-select-jenis')?.addEventListener('change', renderDocWilayahSummary);
-    document.getElementById('doc-select-template').addEventListener('change', () => {
-      renderDocDynamicForm();
-      renderDocSignerSlots();
+    document.getElementById('rep-input-judul')?.addEventListener('input', renderReportSection);
+    document.getElementById('rep-toggle-kop-btn')?.addEventListener('click', () => {
+      const ed = document.getElementById('rep-kop-editor');
+      if (!ed) return;
+      ed.classList.toggle('hidden');
+      if (!ed.classList.contains('hidden')) loadKopToEditor();
     });
-    document.getElementById('btn-doc-reset-form').addEventListener('click', resetDocGenerateForm);
-    document.getElementById('btn-doc-save-draft').addEventListener('click', () => handleDocSaveOrPublish(false));
-    document.getElementById('doc-generate-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      handleDocSaveOrPublish(true);
-    });
-    document.getElementById('doc-filter-status').addEventListener('change', renderDocArsipTable);
-    document.getElementById('doc-search').addEventListener('input', renderDocArsipTable);
-    document.getElementById('btn-de-create-starter').addEventListener('click', handleDeCreateStarterTemplates);
-    document.getElementById('btn-de-add-template').addEventListener('click', () => openDeTemplateModal());
-    document.getElementById('de-tpl-cakupan').addEventListener('change', (e) => {
-      document.getElementById('wrap-de-tpl-desa').classList.toggle('hidden', e.target.value !== 'DESA');
-    });
-    document.getElementById('de-template-form').addEventListener('submit', handleDeTemplateSubmit);
-    document.getElementById('btn-de-add-pejabat').addEventListener('click', () => openDePejabatModal());
-    document.getElementById('de-pj-cakupan').addEventListener('change', (e) => {
-      document.getElementById('wrap-de-pj-desa').classList.toggle('hidden', e.target.value !== 'DESA');
-    });
-    document.getElementById('de-pejabat-form').addEventListener('submit', handleDePejabatSubmit);
-    document.getElementById('de-sign-slot').addEventListener('change', updateDeSignSlotInfo);
-    document.getElementById('de-sign-form').addEventListener('submit', handleDeSignSubmit);
+    document.getElementById('rep-kop-reset-btn')?.addEventListener('click', resetKopEditorToDefault);
+    document.getElementById('rep-kop-save-btn')?.addEventListener('click', handleSaveKopWilayah);
+    document.getElementById('rep-btn-print')?.addEventListener('click', handlePrintLaporanBiasa);
+    document.getElementById('rep-btn-pdf')?.addEventListener('click', handleDownloadLaporanPdf);
+    document.getElementById('rep-btn-excel')?.addEventListener('click', handleDownloadLaporanExcel);
 
     document.querySelectorAll('[data-copy-target]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -708,7 +689,7 @@
     AppState.ppks = [];
     AppState.logs = [];
     AppState.users = [];
-    AppState.docEngine = { loaded: false, tab: 'BUAT', templates: [], pejabat: [], dokumen: [] };
+    AppState.kopLaporan = [];
     storeRemove('token');
     storeRemove('bootstrap');
     storeRemove('user');
@@ -853,7 +834,7 @@
     } else if (section === 'master') {
       renderMasterTable();
     } else if (section === 'dokumen') {
-      loadDocEngine(false);
+      renderReportSection();
     } else if (section === 'log') {
       renderLogTable();
     } else if (section === 'pengaturan') {
@@ -871,6 +852,9 @@
     renderDataTable();
     renderMasterTable();
     renderLogTable();
+    if (AppState.currentSection === 'dokumen') {
+      renderReportSection();
+    }
     if (AppState.user && AppState.user.role === 'ADMIN_KECAMATAN') {
       renderSettingsView();
     }
@@ -997,18 +981,15 @@
     const desaNames = AppState.desa.map((d) => d.Nama_Desa);
 
     // Desa selectors
-    ['data-filter-desa', 'log-filter-desa', 'map-select-desa', 'inp-desa', 'usr-desa', 'doc-select-wilayah', 'de-tpl-desa', 'de-pj-desa'].forEach((id) => {
+    ['data-filter-desa', 'log-filter-desa', 'map-select-desa', 'inp-desa', 'usr-desa', 'rep-select-wilayah'].forEach((id) => {
       const sel = document.getElementById(id);
       if (!sel) return;
       const prev = sel.value;
-      if (id === 'inp-desa' || id === 'usr-desa' || id === 'de-pj-desa') {
+      if (id === 'inp-desa' || id === 'usr-desa') {
         sel.innerHTML = `<option value="">Pilih Desa...</option>` +
           desaNames.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
-      } else if (id === 'de-tpl-desa') {
-        sel.innerHTML = `<option value="">Semua Desa (Template Umum Desa)</option>` +
-          desaNames.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
-      } else if (id === 'doc-select-wilayah') {
-        sel.innerHTML = `<option value="Kecamatan Mataraman">Seluruh Kecamatan Mataraman (${desaNames.length} Desa)</option>` +
+      } else if (id === 'rep-select-wilayah') {
+        sel.innerHTML = `<option value="Kecamatan Mataraman">Kecamatan Mataraman (${desaNames.length} Desa)</option>` +
           desaNames.map((n) => `<option value="${escapeHtml(n)}">Desa ${escapeHtml(n)}</option>`).join('');
       } else if (id === 'map-select-desa') {
         sel.innerHTML = `<option value="">Seluruh Kecamatan (${desaNames.length} Desa)</option>` +
@@ -1018,7 +999,7 @@
           desaNames.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
       }
 
-      const lockDesa = isDesa && id !== 'usr-desa' && id !== 'de-tpl-desa' && id !== 'de-pj-desa';
+      const lockDesa = isDesa && id !== 'usr-desa';
       if (lockDesa) {
         sel.value = myDesa;
         sel.disabled = true;
@@ -1029,7 +1010,7 @@
     });
 
     // Kelompok PPKS selectors
-    ['data-filter-kelompok', 'map-filter-kelompok', 'inp-kelompok', 'doc-select-kelompok'].forEach((id) => {
+    ['data-filter-kelompok', 'map-filter-kelompok', 'inp-kelompok', 'rep-select-kelompok'].forEach((id) => {
       const sel = document.getElementById(id);
       if (!sel) return;
       const prev = sel.value;
@@ -1041,7 +1022,7 @@
 
     populateFilterJenisDropdown('data-filter-kelompok', 'data-filter-jenis', 'Semua 26 Jenis');
     populateFilterJenisDropdown('map-filter-kelompok', 'map-filter-jenis', 'Semua 26 Jenis PPKS');
-    populateFilterJenisDropdown('doc-select-kelompok', 'doc-select-jenis', 'Semua 26 Jenis PPKS');
+    populateFilterJenisDropdown('rep-select-kelompok', 'rep-select-jenis', 'Semua 26 Jenis PPKS');
 
     // Program Bantuan selectors & checkboxes
     const bantuanItems = getActiveRefs('BANTUAN').map((r) => r.Nama_Item);
@@ -1050,7 +1031,7 @@
       'Rumah Tidak Layak Huni (RTLH)', 'Sembako (APBD)', 'Lain-lain'
     ];
 
-    ['data-filter-bantuan', 'map-filter-bantuan'].forEach((id) => {
+    ['data-filter-bantuan', 'map-filter-bantuan', 'rep-select-bantuan'].forEach((id) => {
       const sel = document.getElementById(id);
       if (!sel) return;
       const prev = sel.value;
@@ -3167,710 +3148,576 @@
   }
 
   // ==========================================================================
-  // GAS DOC ENGINE (Template Scanner, Form Builder & TTD PIN)
+  // DOKUMEN & CETAK LAPORAN (Cetak Biasa, PDF, Excel + Kop Surat Desa)
   // ==========================================================================
-  async function loadDocEngine(force = false) {
-    if (!AppState.token) return;
-    if (AppState.docEngine.loaded && !force) {
-      renderDocEngineAll();
-      return;
+  async function ensureBanjarLogoDataUrl() {
+    if (AppState.banjarLogoDataUrl) return AppState.banjarLogoDataUrl;
+    try {
+      const resp = await fetch('assets/logo-banjar.png');
+      if (!resp.ok) return '';
+      const blob = await resp.blob();
+      const dataUrl = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result || ''));
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(blob);
+      });
+      AppState.banjarLogoDataUrl = dataUrl;
+      return dataUrl;
+    } catch (_e) {
+      return '';
     }
+  }
+
+  function getDefaultKopWilayah(wilayah) {
+    const w = String(wilayah || '').trim() || 'Kecamatan Mataraman';
+    if (w === 'Kecamatan Mataraman') {
+      return {
+        Wilayah: 'Kecamatan Mataraman',
+        Baris_1: 'PEMERINTAH KABUPATEN BANJAR',
+        Baris_2: 'KECAMATAN MATARAMAN',
+        Baris_3: '',
+        Alamat: 'Jl. Ahmad Yani Km. 56 Desa Bawahan Pasar Kec. Mataraman Kab. Banjar KP 70672',
+        Kontak: '',
+        Jabatan_TTD: 'Camat Mataraman,',
+        Nama_TTD: '',
+        NIP_TTD: ''
+      };
+    }
+    return {
+      Wilayah: w,
+      Baris_1: 'PEMERINTAH KABUPATEN BANJAR',
+      Baris_2: 'KECAMATAN MATARAMAN',
+      Baris_3: 'DESA ' + w.toUpperCase(),
+      Alamat: 'Alamat : Desa ' + w + ' Kec. Mataraman Kab. Banjar KP 70672',
+      Kontak: '',
+      Jabatan_TTD: 'Pambakal ' + w + ',',
+      Nama_TTD: '',
+      NIP_TTD: ''
+    };
+  }
+
+  function getSelectedReportWilayah() {
+    const isDesa = AppState.user && AppState.user.role === 'ADMIN_DESA';
+    if (isDesa && AppState.user.desaBinaan) return AppState.user.desaBinaan;
+    const el = document.getElementById('rep-select-wilayah');
+    return (el && el.value) ? el.value : 'Kecamatan Mataraman';
+  }
+
+  function getActiveKopWilayah(wilayah) {
+    const w = String(wilayah || '').trim() || getSelectedReportWilayah();
+    const list = Array.isArray(AppState.kopLaporan) ? AppState.kopLaporan : [];
+    const found = list.find((item) => String(item.Wilayah || '').trim().toLowerCase() === w.toLowerCase());
+    return found ? { ...getDefaultKopWilayah(w), ...found } : getDefaultKopWilayah(w);
+  }
+
+  function loadKopToEditor() {
+    const wilayah = getSelectedReportWilayah();
+    const kop = getActiveKopWilayah(wilayah);
+    const label = document.getElementById('rep-kop-wilayah-label');
+    if (label) label.textContent = wilayah === 'Kecamatan Mataraman' ? 'Kecamatan Mataraman' : 'Desa ' + wilayah;
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.value = v || '';
+    };
+    setVal('rep-kop-baris1', kop.Baris_1);
+    setVal('rep-kop-baris2', kop.Baris_2);
+    setVal('rep-kop-baris3', kop.Baris_3);
+    setVal('rep-kop-alamat', kop.Alamat);
+    setVal('rep-kop-kontak', kop.Kontak);
+    setVal('rep-kop-jabatan', kop.Jabatan_TTD);
+    setVal('rep-kop-nama', kop.Nama_TTD);
+    setVal('rep-kop-nip', kop.NIP_TTD);
+  }
+
+  function resetKopEditorToDefault() {
+    const wilayah = getSelectedReportWilayah();
+    const def = getDefaultKopWilayah(wilayah);
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.value = v || '';
+    };
+    setVal('rep-kop-baris1', def.Baris_1);
+    setVal('rep-kop-baris2', def.Baris_2);
+    setVal('rep-kop-baris3', def.Baris_3);
+    setVal('rep-kop-alamat', def.Alamat);
+    setVal('rep-kop-kontak', def.Kontak);
+    setVal('rep-kop-jabatan', def.Jabatan_TTD);
+    setVal('rep-kop-nama', def.Nama_TTD);
+    setVal('rep-kop-nip', def.NIP_TTD);
+    showToast('Isian Kop Surat dikembalikan ke default wilayah. Klik Simpan untuk menyimpan permanen.', 'info');
+  }
+
+  async function handleSaveKopWilayah() {
+    const wilayah = getSelectedReportWilayah();
+    const getVal = (id) => (document.getElementById(id)?.value || '').trim();
+    const payload = {
+      wilayah,
+      baris1: getVal('rep-kop-baris1'),
+      baris2: getVal('rep-kop-baris2'),
+      baris3: getVal('rep-kop-baris3'),
+      alamat: getVal('rep-kop-alamat'),
+      kontak: getVal('rep-kop-kontak'),
+      jabatanTtd: getVal('rep-kop-jabatan'),
+      namaTtd: getVal('rep-kop-nama'),
+      nipTtd: getVal('rep-kop-nip')
+    };
     setSyncIndicator(true);
     try {
-      const res = await apiPost('deBootstrap');
-      if (!res.success) throw new Error(res.message || 'Gagal memuat GAS Doc Engine.');
-      const d = res.data || {};
-      AppState.docEngine.templates = Array.isArray(d.templates) ? d.templates : [];
-      AppState.docEngine.pejabat = Array.isArray(d.pejabat) ? d.pejabat : [];
-      AppState.docEngine.dokumen = Array.isArray(d.dokumen) ? d.dokumen : [];
-      AppState.docEngine.loaded = true;
-      renderDocEngineAll();
-      if (force) showToast('Data GAS Doc Engine disinkronkan.', 'success');
+      const res = await apiPost('saveKopLaporan', payload);
+      if (!res.success) throw new Error(res.message || 'Gagal menyimpan Kop Surat.');
+      if (Array.isArray(res.kopLaporan)) {
+        AppState.kopLaporan = res.kopLaporan;
+      } else {
+        const idx = AppState.kopLaporan.findIndex((k) => k.Wilayah === wilayah);
+        const updated = {
+          Wilayah: wilayah,
+          Baris_1: payload.baris1,
+          Baris_2: payload.baris2,
+          Baris_3: payload.baris3,
+          Alamat: payload.alamat,
+          Kontak: payload.kontak,
+          Jabatan_TTD: payload.jabatanTtd,
+          Nama_TTD: payload.namaTtd,
+          NIP_TTD: payload.nipTtd
+        };
+        if (idx >= 0) AppState.kopLaporan[idx] = updated;
+        else AppState.kopLaporan.push(updated);
+      }
+      renderReportSection();
+      showToast(res.message || 'Kop Surat berhasil disimpan.', 'success');
     } catch (err) {
-      showToast(err.message || 'Pastikan modul DE_*.gs sudah ditambahkan ke Google Apps Script.', 'error');
+      showToast(err.message || 'Gagal menyimpan Kop Surat.', 'error');
     } finally {
       setSyncIndicator(false);
     }
   }
 
-  function switchDocEngineTab(tab) {
-    AppState.docEngine.tab = tab;
-    document.querySelectorAll('[data-doc-tab]').forEach((b) => {
-      b.classList.toggle('active', b.getAttribute('data-doc-tab') === tab);
+  function getReportFilteredPPKS() {
+    const wilayah = getSelectedReportWilayah();
+    const kelompok = document.getElementById('rep-select-kelompok')?.value || '';
+    const jenis = document.getElementById('rep-select-jenis')?.value || '';
+    const bantuan = document.getElementById('rep-select-bantuan')?.value || '';
+
+    return (AppState.ppks || []).filter((p) => {
+      if (wilayah !== 'Kecamatan Mataraman' && String(p.Desa || '').trim() !== wilayah) return false;
+      if (kelompok && String(p.Kelompok_PPKS || '').trim() !== kelompok) return false;
+      if (jenis && String(p.Jenis_PPKS || '').trim() !== jenis) return false;
+      if (bantuan) {
+        const list = String(p.Bantuan_Diterima || '').split(',').map((s) => s.trim());
+        if (!list.includes(bantuan)) return false;
+      }
+      return true;
     });
-    document.getElementById('doc-panel-buat').classList.toggle('hidden', tab !== 'BUAT');
-    document.getElementById('doc-panel-arsip').classList.toggle('hidden', tab !== 'ARSIP');
-    const tplPanel = document.getElementById('doc-panel-template');
-    if (tplPanel) tplPanel.classList.toggle('hidden', tab !== 'TEMPLATE');
-    refreshIcons();
   }
 
-  function renderDocEngineAll() {
-    document.getElementById('doc-count-arsip').textContent = AppState.docEngine.dokumen.length.toLocaleString('id-ID');
-    renderDocTemplateSelect();
-    renderDocWilayahSummary();
-    renderDocDynamicForm();
-    renderDocSignerSlots();
-    renderDocArsipTable();
-    if (AppState.user && AppState.user.role === 'ADMIN_KECAMATAN') {
-      renderDeTemplateTable();
-      renderDePejabatTable();
-    }
-    refreshIcons();
+  function formatTanggalIndonesia(dateStr) {
+    const bulan = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+    let d = dateStr ? new Date(dateStr + 'T00:00:00') : new Date();
+    if (Number.isNaN(d.getTime())) d = new Date();
+    return `${d.getDate()} ${bulan[d.getMonth()]} ${d.getFullYear()}`;
   }
 
-  function getDocWilayahList(wilayah) {
-    const target = String(wilayah || '').trim();
-    let list = (!target || target === 'Kecamatan Mataraman')
-      ? (AppState.ppks || [])
-      : (AppState.ppks || []).filter((r) => String(r.desa || '').trim() === target);
-    const fKelompok = document.getElementById('doc-select-kelompok')?.value || '';
-    const fJenis = document.getElementById('doc-select-jenis')?.value || '';
-    if (fKelompok) {
-      list = list.filter((r) => String(r.kelompokPpks || '').trim() === fKelompok);
-    }
-    if (fJenis) {
-      list = list.filter((r) => String(r.jenisPpks || '').trim() === fJenis);
-    }
-    return list;
+  function buildReportMetadata() {
+    const wilayah = getSelectedReportWilayah();
+    const kop = getActiveKopWilayah(wilayah);
+    const kelompok = document.getElementById('rep-select-kelompok')?.value || '';
+    const jenis = document.getElementById('rep-select-jenis')?.value || '';
+    const bantuan = document.getElementById('rep-select-bantuan')?.value || '';
+    const tanggalRaw = document.getElementById('rep-input-tanggal')?.value || new Date().toISOString().slice(0, 10);
+    const orientasi = document.getElementById('rep-select-orientasi')?.value || 'landscape';
+    const judul = (document.getElementById('rep-input-judul')?.value || '').trim() ||
+      'LAPORAN DATA PEMERLU PELAYANAN KESEJAHTERAAN SOSIAL (PPKS)';
+    const rows = getReportFilteredPPKS();
+    const tanggalIndo = formatTanggalIndonesia(tanggalRaw);
+    const tempatTtd = wilayah === 'Kecamatan Mataraman' ? 'Mataraman' : wilayah;
+
+    const filterParts = [
+      wilayah === 'Kecamatan Mataraman' ? 'Wilayah: Kecamatan Mataraman' : 'Desa: ' + wilayah,
+      kelompok ? 'Kelompok: ' + kelompok : 'Semua Kelompok',
+      jenis ? 'Jenis: ' + jenis : 'Semua Jenis PPKS',
+      bantuan ? 'Bantuan: ' + bantuan : 'Semua Bantuan'
+    ];
+
+    return {
+      wilayah,
+      kop,
+      kelompok,
+      jenis,
+      bantuan,
+      tanggalRaw,
+      tanggalIndo,
+      tempatTtd,
+      orientasi,
+      judul,
+      filterSubtitle: filterParts.join('  |  '),
+      rows
+    };
   }
 
-  function renderDocWilayahSummary() {
-    const el = document.getElementById('doc-wilayah-preview');
-    const sel = document.getElementById('doc-select-wilayah');
-    if (!el || !sel) return;
-    const wilayah = sel.value || (AppState.user?.role === 'ADMIN_DESA' ? AppState.user.desaBinaan : 'Kecamatan Mataraman');
-    const fKelompok = document.getElementById('doc-select-kelompok')?.value || '';
-    const fJenis = document.getElementById('doc-select-jenis')?.value || '';
-    const filterBadge = fJenis
-      ? ` &bull; Filter: <strong>${escapeHtml(fJenis)}</strong>`
-      : (fKelompok ? ` &bull; Filter: <strong>${escapeHtml(fKelompok)}</strong>` : ' &bull; Semua Jenis PPKS');
-    const list = getDocWilayahList(wilayah);
-    const anak = list.filter((r) => r.kelompokPpks === 'Kelompok Anak').length;
-    const lansia = list.filter((r) => r.kelompokPpks === 'Kelompok Lanjut Usia & Disabilitas').length;
-    const ketunaan = list.filter((r) => r.kelompokPpks === 'Kelompok Ketunaan Sosial & Penyimpangan Perilaku').length;
-    const rentan = list.filter((r) => r.kelompokPpks === 'Kelompok Kerentanan Sosial, Keluarga & Bencana').length;
-    const mapped = list.filter((r) => parseCoord(r.latitude) != null && parseCoord(r.longitude) != null).length;
+  function buildReportPaperHtml(meta, logoSrc) {
+    const { kop, judul, filterSubtitle, rows, tempatTtd, tanggalIndo } = meta;
+    const baris3Html = kop.Baris_3 ? `<div class="rep-kop-l3">${escapeHtml(kop.Baris_3)}</div>` : '';
+    const kontakHtml = kop.Kontak ? `<div class="rep-kop-contact">${escapeHtml(kop.Kontak)}</div>` : '';
 
-    el.innerHTML = `
-      <strong>Data Otomatis Wilayah (${escapeHtml(wilayah)})${filterBadge}:</strong>
-      Total <strong>${list.length.toLocaleString('id-ID')}</strong> warga PPKS &bull;
-      Anak: <strong>${anak}</strong> &bull;
-      Lansia &amp; Dis.: <strong>${lansia}</strong> &bull;
-      Ketunaan: <strong>${ketunaan}</strong> &bull;
-      Rentan: <strong>${rentan}</strong> &bull;
-      Terpetakan GPS: <strong>${mapped}</strong>
-      <div style="font-size:11.5px;color:var(--text-muted);margin-top:3px;">Daftar PPKS wilayah ini otomatis mengisi tabel <code>{{ #DAFTAR_PPKS }}</code> (tanpa NIK mentah).</div>
+    const rowsHtml = rows.length
+      ? rows.map((p, idx) => {
+          const ttl = [p.Tempat_Lahir, p.Tanggal_Lahir].filter(Boolean).join(', ') || '-';
+          const alamat = [p.Alamat, p.RT ? 'RT ' + p.RT : ''].filter(Boolean).join(' ') || '-';
+          const bantuanText = [p.Bantuan_Diterima, p.Bantuan_Lainnya].filter(Boolean).join(', ') || '-';
+          return `
+            <tr>
+              <td style="text-align:center;">${idx + 1}</td>
+              <td>${escapeHtml(p.ID_PPKS || '-')}</td>
+              <td><strong>${escapeHtml(p.Nama || '-')}</strong></td>
+              <td>${escapeHtml(ttl)}</td>
+              <td>${escapeHtml(p.Desa || '-')}</td>
+              <td>${escapeHtml(alamat)}</td>
+              <td>${escapeHtml(p.Kelompok_PPKS || '-')}</td>
+              <td>${escapeHtml(p.Jenis_PPKS || '-')}</td>
+              <td>${escapeHtml(bantuanText)}</td>
+            </tr>
+          `;
+        }).join('')
+      : `<tr><td colspan="9" style="text-align:center;padding:16px;color:#6b7280;">Tidak ada data PPKS yang sesuai dengan filter wilayah/kategori yang dipilih.</td></tr>`;
+
+    const namaTtd = kop.Nama_TTD ? escapeHtml(kop.Nama_TTD) : '..........................................';
+    const nipHtml = kop.NIP_TTD ? `<div>NIP. ${escapeHtml(kop.NIP_TTD)}</div>` : '';
+
+    return `
+      <div class="rep-kop-head">
+        <img src="${logoSrc}" alt="Logo Kabupaten Banjar" class="rep-kop-logo" />
+        <div class="rep-kop-lines">
+          <div class="rep-kop-l1">${escapeHtml(kop.Baris_1 || 'PEMERINTAH KABUPATEN BANJAR')}</div>
+          <div class="rep-kop-l2">${escapeHtml(kop.Baris_2 || 'KECAMATAN MATARAMAN')}</div>
+          ${baris3Html}
+          <div class="rep-kop-addr">${escapeHtml(kop.Alamat || '')}</div>
+          ${kontakHtml}
+        </div>
+      </div>
+
+      <div class="rep-doc-title">${escapeHtml(judul)}</div>
+      <div class="rep-doc-meta">${escapeHtml(filterSubtitle)} &bull; Tanggal Cetak: ${escapeHtml(tanggalIndo)}</div>
+
+      <table class="rep-table">
+        <thead>
+          <tr>
+            <th style="width:30px;">No</th>
+            <th style="width:70px;">ID PPKS</th>
+            <th>Nama Warga</th>
+            <th>Tempat / Tgl Lahir</th>
+            <th>Desa</th>
+            <th>Alamat / RT</th>
+            <th>Kelompok PPKS</th>
+            <th>Jenis PPKS</th>
+            <th>Program Bantuan</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+
+      <div class="rep-sign-wrap">
+        <div class="rep-sign-box">
+          <div>${escapeHtml(tempatTtd)}, ${escapeHtml(tanggalIndo)}</div>
+          <div>${escapeHtml(kop.Jabatan_TTD || '')}</div>
+          <div class="rep-sign-space"></div>
+          <div class="rep-sign-name">${namaTtd}</div>
+          ${nipHtml}
+        </div>
+      </div>
     `;
   }
 
-  function renderDocTemplateSelect() {
-    const sel = document.getElementById('doc-select-template');
-    if (!sel) return;
-    const prev = sel.value;
-    const activeTpls = AppState.docEngine.templates.filter((t) => t.aktif === 'AKTIF');
-    if (!activeTpls.length) {
-      sel.innerHTML = '<option value="">Belum ada template aktif (buat di tab Kelola Template)</option>';
-      return;
-    }
-    sel.innerHTML = activeTpls.map((t) =>
-      `<option value="${escapeHtml(t.id)}">${escapeHtml(t.nama)} [${escapeHtml(t.engine.toUpperCase())} • v${t.versi}]</option>`
-    ).join('');
-    if (prev && activeTpls.some((t) => t.id === prev)) sel.value = prev;
-  }
-
-  function renderDocDynamicForm(existingIsian = null) {
-    const box = document.getElementById('doc-dynamic-fields');
-    const tplId = document.getElementById('doc-select-template')?.value;
-    if (!box) return;
-    const tpl = AppState.docEngine.templates.find((t) => t.id === tplId);
-    if (!tpl) {
-      box.innerHTML = '<div style="grid-column:1/-1;color:var(--text-muted);font-size:13px;">Pilih atau buat template dokumen terlebih dahulu agar formulir isian muncul otomatis.</div>';
-      return;
+  function renderReportSection() {
+    const tglInput = document.getElementById('rep-input-tanggal');
+    if (tglInput && !tglInput.value) {
+      tglInput.value = new Date().toISOString().slice(0, 10);
     }
 
-    const customFields = (tpl.bidang || []).filter((f) =>
-      !f.autoWilayah && !['NOMOR', 'TUJUAN', 'ISI', 'PERIHAL'].includes(String(f.kunci || '').toUpperCase())
-    );
-    if (!customFields.length) {
-      box.innerHTML = '<div style="grid-column:1/-1;color:var(--secondary-text);font-size:13px;">Seluruh data pada template ini terisi otomatis dari database PPKS wilayah &amp; otoritas server.</div>';
-      return;
+    const meta = buildReportMetadata();
+    const badge = document.getElementById('rep-summary-badge');
+    if (badge) {
+      const scopeLabel = meta.wilayah === 'Kecamatan Mataraman' ? 'Kecamatan Mataraman' : 'Desa ' + meta.wilayah;
+      badge.innerHTML = `Pratinjau <strong>${escapeHtml(scopeLabel)}</strong> &bull; <strong>${meta.rows.length}</strong> data PPKS siap cetak (${meta.orientasi === 'portrait' ? 'Portrait' : 'Landscape'})`;
     }
 
-    box.innerHTML = customFields.map((f) => {
-      const val = existingIsian && Object.prototype.hasOwnProperty.call(existingIsian, f.kunci)
-        ? existingIsian[f.kunci]
-        : (f.bawaan || '');
-      const fullCls = f.tipe === 'textarea' ? 'de-field-full' : '';
-      const reqAttr = f.wajib ? 'required' : '';
-      const inputHtml = f.tipe === 'textarea'
-        ? `<textarea class="form-control" data-de-field="${escapeHtml(f.kunci)}" rows="3" placeholder="${escapeHtml(f.bawaan || '')}" ${reqAttr}>${escapeHtml(val)}</textarea>`
-        : `<input type="${f.tipe === 'date' || f.tipe === 'number' ? f.tipe : 'text'}" class="form-control" data-de-field="${escapeHtml(f.kunci)}" value="${escapeHtml(val)}" placeholder="${escapeHtml(f.bawaan || '')}" ${reqAttr} />`;
-      return `
-        <div class="form-group ${fullCls}" style="margin-bottom:0;">
-          <label class="form-label">${escapeHtml(f.label)} ${f.wajib ? '<span style="color:var(--danger);">*</span>' : ''}</label>
-          ${inputHtml}
-        </div>
-      `;
-    }).join('');
-  }
-
-  function renderDocSignerSlots(existingSigners = null) {
-    const wrap = document.getElementById('doc-signer-wrap');
-    const slotsBox = document.getElementById('doc-signer-slots');
-    const tplId = document.getElementById('doc-select-template')?.value;
-    if (!wrap || !slotsBox) return;
-
-    const tpl = AppState.docEngine.templates.find((t) => t.id === tplId);
-    const slots = (tpl && Array.isArray(tpl.slotTtd)) ? tpl.slotTtd : [];
-    if (!slots.length) {
-      wrap.classList.add('hidden');
-      slotsBox.innerHTML = '';
-      return;
+    const paper = document.getElementById('rep-paper-preview');
+    if (paper) {
+      paper.classList.toggle('rep-paper-portrait', meta.orientasi === 'portrait');
+      paper.classList.toggle('rep-paper-landscape', meta.orientasi !== 'portrait');
+      const logoSrc = AppState.banjarLogoDataUrl || 'assets/logo-banjar.png';
+      paper.innerHTML = buildReportPaperHtml(meta, logoSrc);
     }
 
-    const wilayah = document.getElementById('doc-select-wilayah')?.value || '';
-    const activePj = AppState.docEngine.pejabat.filter((p) =>
-      p.aktif === 'AKTIF' && (p.cakupan === 'KECAMATAN' || !wilayah || wilayah === 'Kecamatan Mataraman' || p.desa === wilayah)
-    );
-
-    wrap.classList.remove('hidden');
-    slotsBox.innerHTML = slots.map((slotNum) => {
-      const prevSigner = Array.isArray(existingSigners)
-        ? existingSigners.find((s) => Number(s.slot) === Number(slotNum))
-        : null;
-      const options = activePj.map((p) => {
-        const lbl = `${p.nama}${p.gelar ? ', ' + p.gelar : ''} — ${p.jabatan} (${p.desa})`;
-        const selected = prevSigner && prevSigner.pejabatId === p.id ? 'selected' : '';
-        return `<option value="${escapeHtml(p.id)}" ${selected}>${escapeHtml(lbl)}</option>`;
-      }).join('');
-      return `
-        <div class="form-group" style="margin-bottom:0;">
-          <label class="form-label" for="de-slot-select-${slotNum}">Penanda Tangan Slot #${slotNum}</label>
-          <select id="de-slot-select-${slotNum}" class="form-control" data-de-slot="${slotNum}">
-            <option value="">Pilih Pejabat...</option>
-            ${options}
-          </select>
-        </div>
-      `;
-    }).join('');
-  }
-
-  function resetDocGenerateForm() {
-    document.getElementById('doc-edit-id').value = '';
-    document.getElementById('doc-form-title').textContent = 'Formulir Dokumen & Laporan Wilayah';
-    const kelEl = document.getElementById('doc-select-kelompok');
-    if (kelEl) kelEl.value = '';
-    populateFilterJenisDropdown('doc-select-kelompok', 'doc-select-jenis', 'Semua 26 Jenis PPKS');
-    const jenEl = document.getElementById('doc-select-jenis');
-    if (jenEl) jenEl.value = '';
-    renderDocWilayahSummary();
-    renderDocDynamicForm();
-    renderDocSignerSlots();
-  }
-
-  async function handleDocSaveOrPublish(publishFlow) {
-    const templateId = document.getElementById('doc-select-template').value;
-    const desa = document.getElementById('doc-select-wilayah').value;
-    if (!templateId || !desa) {
-      showToast('Pilih wilayah dan template dokumen terlebih dahulu.', 'warning');
-      return;
-    }
-
-    const dataIsian = {
-      _FILTER_KELOMPOK: document.getElementById('doc-select-kelompok')?.value || '',
-      _FILTER_JENIS: document.getElementById('doc-select-jenis')?.value || ''
-    };
-    document.querySelectorAll('[data-de-field]').forEach((el) => {
-      dataIsian[el.getAttribute('data-de-field')] = el.value.trim();
-    });
-
-    const slotSelects = Array.from(document.querySelectorAll('[data-de-slot]'));
-    const penandatanganSlots = slotSelects.map((el) => ({
-      slot: Number(el.getAttribute('data-de-slot')),
-      pejabatId: el.value
-    })).filter((s) => Boolean(s.pejabatId));
-
-    const saveBtn = document.getElementById('btn-doc-save-draft');
-    const pubBtn = document.getElementById('btn-doc-submit-publish');
-    if (saveBtn) saveBtn.disabled = true;
-    if (pubBtn) pubBtn.disabled = true;
-
-    try {
-      const saveRes = await apiPost('deSimpanDokumen', {
-        id: document.getElementById('doc-edit-id').value,
-        templateId,
-        desa,
-        dataIsian
-      });
-      if (!saveRes.success) throw new Error(saveRes.message);
-      const docId = saveRes.data.id;
-
-      if (!publishFlow) {
-        showToast(saveRes.message, 'success');
-        resetDocGenerateForm();
-        await loadDocEngine(true);
-        switchDocEngineTab('ARSIP');
-        return;
-      }
-
-      if (slotSelects.length > 0) {
-        if (penandatanganSlots.length < slotSelects.length) {
-          throw new Error('Pilih pejabat penanda tangan untuk semua slot sebelum mengajukan TTD.');
-        }
-        const ttdRes = await apiPost('deAjukanTtd', { dokumenId: docId, penandatanganSlots });
-        if (!ttdRes.success) throw new Error(ttdRes.message);
-        showToast(ttdRes.message, 'success');
-        resetDocGenerateForm();
-        await loadDocEngine(true);
-        switchDocEngineTab('ARSIP');
-        openDeSignModal(docId);
-      } else {
-        showToast('Merender & menerbitkan dokumen PDF ber-QR...', 'info');
-        const pubRes = await apiPost('deTerbitkanDokumen', {
-          dokumenId: docId,
-          frontendUrl: window.location.origin + window.location.pathname
-        });
-        if (!pubRes.success) throw new Error(pubRes.message);
-        showToast(pubRes.message, 'success');
-        resetDocGenerateForm();
-        await loadDocEngine(true);
-        switchDocEngineTab('ARSIP');
-        if (pubRes.data?.berkas?.pdfUrl) {
-          window.open(pubRes.data.berkas.pdfUrl, '_blank', 'noopener');
-        }
-      }
-    } catch (err) {
-      showToast(err.message, 'error');
-    } finally {
-      if (saveBtn) saveBtn.disabled = false;
-      if (pubBtn) pubBtn.disabled = false;
-    }
-  }
-
-  function renderDocArsipTable() {
-    const body = document.getElementById('doc-table-body');
-    if (!body) return;
-    const statusFilter = document.getElementById('doc-filter-status')?.value || '';
-    const q = (document.getElementById('doc-search')?.value || '').trim().toLowerCase();
-    const tplMap = new Map(AppState.docEngine.templates.map((t) => [t.id, t]));
-
-    const rows = AppState.docEngine.dokumen.filter((d) => {
-      if (statusFilter && d.status !== statusFilter) return false;
-      const tpl = tplMap.get(d.templateId);
-      const hay = `${d.id} ${d.desa} ${tpl ? tpl.nama : ''}`.toLowerCase();
-      return !q || hay.includes(q);
-    });
-
-    if (!rows.length) {
-      body.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:24px;">Belum ada arsip dokumen yang cocok.</td></tr>';
-      return;
-    }
-
-    body.innerHTML = rows.map((d) => {
-      const tpl = tplMap.get(d.templateId);
-      const statusBadge = d.status === 'TERBIT'
-        ? 'badge-mint'
-        : (d.status === 'MENUNGGU_TTD' ? 'badge-violet' : (d.status === 'DITARIK' ? 'badge-danger' : 'badge-neutral'));
-      const signers = Array.isArray(d.penandatangan) ? d.penandatangan : [];
-      const allSigned = signers.length === 0 || signers.every((s) => s.status === 'DISETUJUI');
-      const signerSummary = signers.length
-        ? signers.map((s) => `Slot #${s.slot}: ${s.nama} (${s.status})`).join('<br>')
-        : 'Tanpa TTD pejabat';
-
-      let actions = '';
-      if (d.status === 'DRAF' || d.status === 'MENUNGGU_TTD') {
-        actions += `<button type="button" class="btn btn-outline btn-sm" data-de-edit-doc="${escapeHtml(d.id)}">Edit</button>`;
-        if (signers.length && !allSigned) {
-          actions += `<button type="button" class="btn btn-soft btn-sm" data-de-sign-doc="${escapeHtml(d.id)}">Setujui TTD</button>`;
-        }
-        if (allSigned) {
-          actions += `<button type="button" class="btn btn-primary btn-sm" data-de-publish-doc="${escapeHtml(d.id)}">Terbitkan PDF</button>`;
-        }
-      } else if (d.status === 'TERBIT') {
-        if (d.berkas?.pdfUrl) {
-          actions += `<a href="${escapeHtml(d.berkas.pdfUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="color:#fff;">Buka PDF</a>`;
-        }
-        actions += `<button type="button" class="btn btn-outline btn-sm" data-de-retract-doc="${escapeHtml(d.id)}">Tarik ke Draf</button>`;
-      }
-      actions += `<button type="button" class="btn btn-danger-soft btn-sm" data-de-del-doc="${escapeHtml(d.id)}"><i data-lucide="trash-2" style="width:14px;height:14px;"></i><span>Hapus</span></button>`;
-
-      return `
-        <tr>
-          <td>
-            <strong style="color:var(--primary);">${escapeHtml(d.id)}</strong>
-            <div style="font-size:11px;color:var(--text-muted);">${escapeHtml((d.terbit || d.dibuat || '').slice(0, 10))}</div>
-          </td>
-          <td>
-            <strong>${escapeHtml(tpl ? tpl.nama : d.templateId)}</strong>
-            <div style="font-size:12px;color:var(--text-secondary);">Wilayah: ${escapeHtml(d.desa)}${(d.dataIsian?._FILTER_JENIS || d.dataIsian?._FILTER_KELOMPOK) ? ` &bull; ${escapeHtml(d.dataIsian._FILTER_JENIS || d.dataIsian._FILTER_KELOMPOK)}` : ''}</div>
-          </td>
-          <td>
-            <span class="badge ${statusBadge}">${escapeHtml(d.status)}</span>
-            <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${signerSummary}</div>
-          </td>
-          <td style="text-align:right;">
-            <div style="display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;">${actions}</div>
-          </td>
-        </tr>
-      `;
-    }).join('');
-
-    body.querySelectorAll('[data-de-edit-doc]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const doc = AppState.docEngine.dokumen.find((x) => x.id === b.getAttribute('data-de-edit-doc'));
-        if (!doc) return;
-        document.getElementById('doc-edit-id').value = doc.id;
-        document.getElementById('doc-form-title').textContent = `Edit Draf Dokumen — ${doc.id}`;
-        document.getElementById('doc-select-wilayah').value = doc.desa;
-        document.getElementById('doc-select-template').value = doc.templateId;
-        const kelEl = document.getElementById('doc-select-kelompok');
-        if (kelEl) kelEl.value = doc.dataIsian?._FILTER_KELOMPOK || '';
-        populateFilterJenisDropdown('doc-select-kelompok', 'doc-select-jenis', 'Semua 26 Jenis PPKS');
-        const jenEl = document.getElementById('doc-select-jenis');
-        if (jenEl) jenEl.value = doc.dataIsian?._FILTER_JENIS || '';
-        renderDocWilayahSummary();
-        renderDocDynamicForm(doc.dataIsian || {});
-        renderDocSignerSlots(doc.penandatangan || []);
-        switchDocEngineTab('BUAT');
-      });
-    });
-
-    body.querySelectorAll('[data-de-sign-doc]').forEach((b) => {
-      b.addEventListener('click', () => openDeSignModal(b.getAttribute('data-de-sign-doc')));
-    });
-
-    body.querySelectorAll('[data-de-publish-doc]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        const docId = b.getAttribute('data-de-publish-doc');
-        b.disabled = true;
-        showToast('Menerbitkan dokumen resmi PDF...', 'info');
-        try {
-          const res = await apiPost('deTerbitkanDokumen', {
-            dokumenId: docId,
-            frontendUrl: window.location.origin + window.location.pathname
-          });
-          if (!res.success) throw new Error(res.message);
-          showToast(res.message, 'success');
-          await loadDocEngine(true);
-          if (res.data?.berkas?.pdfUrl) window.open(res.data.berkas.pdfUrl, '_blank', 'noopener');
-        } catch (err) {
-          showToast(err.message, 'error');
-        } finally {
-          b.disabled = false;
+    if (!AppState.banjarLogoDataUrl) {
+      ensureBanjarLogoDataUrl().then((url) => {
+        if (url && AppState.currentSection === 'dokumen') {
+          const img = document.querySelector('#rep-paper-preview .rep-kop-logo');
+          if (img) img.src = url;
         }
       });
-    });
-
-    body.querySelectorAll('[data-de-retract-doc]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const docId = b.getAttribute('data-de-retract-doc');
-        document.getElementById('confirm-message').textContent = `Tarik dokumen terbit ${docId} menjadi draf baru? Dokumen lama akan berstatus DITARIK.`;
-        AppState.confirmCallback = async () => {
-          try {
-            const res = await apiPost('deTarikKeDraf', { dokumenId: docId });
-            if (!res.success) throw new Error(res.message);
-            showToast(res.message, 'success');
-            await loadDocEngine(true);
-          } catch (err) {
-            showToast(err.message, 'error');
-          }
-        };
-        openModal('modal-confirm');
-      });
-    });
-
-    body.querySelectorAll('[data-de-del-doc]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const docId = b.getAttribute('data-de-del-doc');
-        document.getElementById('confirm-message').textContent = `Hapus permanen laporan "${docId}"? File PDF terkait di Drive juga akan dipindahkan ke sampah.`;
-        AppState.confirmCallback = async () => {
-          try {
-            const res = await apiPost('deHapusDokumen', { dokumenId: docId });
-            if (!res.success) throw new Error(res.message);
-            showToast(res.message, 'success');
-            await loadDocEngine(true);
-          } catch (err) {
-            showToast(err.message, 'error');
-          }
-        };
-        openModal('modal-confirm');
-      });
-    });
+    }
+    loadKopToEditor();
     refreshIcons();
   }
 
-  function renderDeTemplateTable() {
-    const body = document.getElementById('de-template-table-body');
-    if (!body) return;
-    const rows = AppState.docEngine.templates;
-    if (!rows.length) {
-      body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px;">Belum ada template. Klik "Buat Template Contoh" untuk membuat template Docs &amp; Sheets otomatis.</td></tr>';
+  async function handlePrintLaporanBiasa() {
+    const meta = buildReportMetadata();
+    const logoSrc = (await ensureBanjarLogoDataUrl()) || 'assets/logo-banjar.png';
+    const frame = document.getElementById('rep-print-frame');
+    if (!frame || !frame.contentWindow) {
+      showToast('Frame cetak tidak tersedia.', 'error');
       return;
     }
 
-    body.innerHTML = rows.map((t) => `
-      <tr>
-        <td>
-          <strong>${escapeHtml(t.nama)}</strong>
-        </td>
-        <td>
-          <span class="badge badge-neutral">${escapeHtml(t.cakupan)}</span>
-          ${t.desaTarget ? `<div style="font-size:11px;color:var(--text-muted);">${escapeHtml(t.desaTarget)}</div>` : ''}
-        </td>
-        <td><span class="badge badge-violet">${escapeHtml(t.engine.toUpperCase())}</span></td>
-        <td style="font-size:12px;">${(t.bidang || []).length} field &bull; ${(t.slotTtd || []).length} slot TTD</td>
-        <td class="tabular-nums">v${t.versi}</td>
-        <td style="text-align:right;">
-          <div style="display:inline-flex;gap:6px;">
-            <button type="button" class="btn btn-soft btn-sm" data-de-scan-tpl="${escapeHtml(t.id)}" title="Pindai ulang placeholder template">Pindai</button>
-            <button type="button" class="btn-action-icon btn-action-edit" data-de-edit-tpl="${escapeHtml(t.id)}" aria-label="Edit Template"><i data-lucide="pencil" style="width:15px;height:15px;"></i></button>
-            <button type="button" class="btn-action-icon btn-action-delete" data-de-del-tpl="${escapeHtml(t.id)}" aria-label="Hapus Template"><i data-lucide="trash-2" style="width:15px;height:15px;"></i></button>
-          </div>
-        </td>
-      </tr>
-    `).join('');
+    const bodyHtml = buildReportPaperHtml(meta, logoSrc);
+    const printHtml = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(meta.judul)}</title>
+  <style>
+    @page { size: A4 ${meta.orientasi}; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 10.5px; color: #111827; background: #fff; }
+    .rep-kop-head { display: flex; align-items: center; gap: 16px; padding-bottom: 8px; border-bottom: 3px double #111827; margin-bottom: 12px; }
+    .rep-kop-logo { width: 64px; height: auto; object-fit: contain; flex-shrink: 0; }
+    .rep-kop-lines { flex: 1; text-align: center; }
+    .rep-kop-l1, .rep-kop-l2 { font-size: 14px; font-weight: 700; letter-spacing: 0.4px; }
+    .rep-kop-l3 { font-size: 16px; font-weight: 800; letter-spacing: 0.5px; margin-top: 1px; }
+    .rep-kop-addr { font-size: 10px; font-style: italic; margin-top: 2px; }
+    .rep-kop-contact { font-size: 9.5px; margin-top: 1px; }
+    .rep-doc-title { text-align: center; font-size: 12.5px; font-weight: 700; text-transform: uppercase; margin: 6px 0 3px; }
+    .rep-doc-meta { text-align: center; font-size: 10px; color: #374151; margin-bottom: 10px; }
+    .rep-table { width: 100%; border-collapse: collapse; font-size: 10px; }
+    .rep-table th, .rep-table td { border: 1px solid #1f2937; padding: 4px 6px; vertical-align: top; text-align: left; }
+    .rep-table th { background: #f3f4f6; font-weight: 700; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .rep-sign-wrap { display: flex; justify-content: flex-end; margin-top: 20px; page-break-inside: avoid; }
+    .rep-sign-box { width: 240px; text-align: center; font-size: 10.5px; }
+    .rep-sign-space { height: 54px; }
+    .rep-sign-name { font-weight: 700; text-decoration: underline; }
+  </style>
+</head>
+<body>${bodyHtml}</body>
+</html>`;
 
-    body.querySelectorAll('[data-de-scan-tpl]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        b.disabled = true;
-        try {
-          const res = await apiPost('dePindaiTemplate', { templateId: b.getAttribute('data-de-scan-tpl') });
-          if (!res.success) throw new Error(res.message);
-          showToast(res.message, 'success');
-          await loadDocEngine(true);
-        } catch (err) {
-          showToast(err.message, 'error');
-        } finally {
-          b.disabled = false;
-        }
-      });
-    });
+    const doc = frame.contentWindow.document;
+    doc.open();
+    doc.write(printHtml);
+    doc.close();
+    setTimeout(() => {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+    }, 180);
 
-    body.querySelectorAll('[data-de-edit-tpl]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const tpl = AppState.docEngine.templates.find((x) => x.id === b.getAttribute('data-de-edit-tpl'));
-        openDeTemplateModal(tpl);
-      });
-    });
-
-    body.querySelectorAll('[data-de-del-tpl]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const id = b.getAttribute('data-de-del-tpl');
-        document.getElementById('confirm-message').textContent = 'Hapus template dokumen ini?';
-        AppState.confirmCallback = async () => {
-          try {
-            const res = await apiPost('deHapusTemplate', { templateId: id });
-            if (!res.success) throw new Error(res.message);
-            showToast(res.message, 'success');
-            await loadDocEngine(true);
-          } catch (err) {
-            showToast(err.message, 'error');
-          }
-        };
-        openModal('modal-confirm');
-      });
-    });
-    refreshIcons();
-  }
-
-  async function handleDeCreateStarterTemplates() {
-    const btn = document.getElementById('btn-de-create-starter');
-    if (btn) btn.disabled = true;
-    showToast('Membuat template Google Docs & Sheets siap pakai di Google Drive...', 'info');
-    try {
-      const res = await apiPost('deBuatTemplateBawaan', { jenis: 'SEMUA' });
-      if (!res.success) throw new Error(res.message);
-      showToast(res.message, 'success');
-      await loadDocEngine(true);
-    } catch (err) {
-      showToast(err.message, 'error');
-    } finally {
-      if (btn) btn.disabled = false;
+    if (AppState.token) {
+      apiPost('logExport', { format: 'CETAK_LAPORAN', count: meta.rows.length }).catch(() => {});
     }
   }
 
-  function openDeTemplateModal(tpl = null) {
-    document.getElementById('de-tpl-modal-title').textContent = tpl ? 'Edit Template Dokumen' : 'Tambah Template Dokumen';
-    const idEl = document.getElementById('de-tpl-id');
-    idEl.value = tpl ? tpl.id : '';
-    idEl.dataset.kode = tpl ? tpl.kode : 'NVS-LAP-DOC';
-    document.getElementById('de-tpl-nama').value = tpl ? tpl.nama : '';
-    document.getElementById('de-tpl-engine').value = tpl ? tpl.engine : 'docs';
-    document.getElementById('de-tpl-cakupan').value = tpl ? tpl.cakupan : 'SEMUA';
-    document.getElementById('de-tpl-desa').value = tpl ? tpl.desaTarget : '';
-    document.getElementById('de-tpl-fileid').value = tpl ? tpl.fileId : '';
-    document.getElementById('de-tpl-aktif').value = tpl ? tpl.aktif : 'AKTIF';
-    document.getElementById('wrap-de-tpl-desa').classList.toggle('hidden', (tpl ? tpl.cakupan : 'SEMUA') !== 'DESA');
-    openModal('modal-de-template');
-  }
-
-  async function handleDeTemplateSubmit(e) {
-    e.preventDefault();
-    const idEl = document.getElementById('de-tpl-id');
-    const payload = {
-      id: idEl.value,
-      kode: idEl.dataset.kode || 'NVS-LAP-DOC',
-      nama: document.getElementById('de-tpl-nama').value.trim(),
-      engine: document.getElementById('de-tpl-engine').value,
-      cakupan: document.getElementById('de-tpl-cakupan').value,
-      desaTarget: document.getElementById('de-tpl-desa').value,
-      fileId: document.getElementById('de-tpl-fileid').value.trim(),
-      aktif: document.getElementById('de-tpl-aktif').value
-    };
-    closeModal('modal-de-template');
-    showToast('Memindai placeholder template...', 'info');
-    try {
-      const res = await apiPost('deSimpanTemplate', payload);
-      if (!res.success) throw new Error(res.message);
-      showToast(res.message, 'success');
-      await loadDocEngine(true);
-    } catch (err) {
-      showToast(err.message, 'error');
-    }
-  }
-
-  function renderDePejabatTable() {
-    const body = document.getElementById('de-pejabat-table-body');
-    if (!body) return;
-    const rows = AppState.docEngine.pejabat;
-    if (!rows.length) {
-      body.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:20px;">Belum ada data pejabat penanda tangan.</td></tr>';
+  async function handleDownloadLaporanPdf() {
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      showToast('Pustaka PDF (jsPDF) belum siap. Muat ulang halaman.', 'error');
       return;
     }
 
-    body.innerHTML = rows.map((p) => `
-      <tr>
-        <td><strong>${escapeHtml(p.nama)}${p.gelar ? ', ' + escapeHtml(p.gelar) : ''}</strong></td>
-        <td>
-          <div>${escapeHtml(p.jabatan)}</div>
-          <div style="font-size:11.5px;color:var(--text-muted);" class="tabular-nums">NIP. ${escapeHtml(p.nip || '-')}</div>
-        </td>
-        <td>${escapeHtml(p.desa || p.cakupan)}</td>
-        <td><span class="badge ${p.aktif === 'AKTIF' ? 'badge-mint' : 'badge-danger'}">${escapeHtml(p.aktif)}</span></td>
-        <td style="text-align:right;">
-          <div style="display:inline-flex;gap:6px;">
-            <button type="button" class="btn-action-icon btn-action-edit" data-de-edit-pj="${escapeHtml(p.id)}" aria-label="Edit Pejabat"><i data-lucide="pencil" style="width:15px;height:15px;"></i></button>
-            <button type="button" class="btn-action-icon btn-action-delete" data-de-del-pj="${escapeHtml(p.id)}" aria-label="Hapus Pejabat"><i data-lucide="trash-2" style="width:15px;height:15px;"></i></button>
-          </div>
-        </td>
-      </tr>
-    `).join('');
+    const meta = buildReportMetadata();
+    const { kop, judul, filterSubtitle, rows, tempatTtd, tanggalIndo, orientasi, wilayah } = meta;
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: orientasi === 'portrait' ? 'portrait' : 'landscape', unit: 'mm', format: 'a4' });
 
-    body.querySelectorAll('[data-de-edit-pj]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const pj = AppState.docEngine.pejabat.find((x) => x.id === b.getAttribute('data-de-edit-pj'));
-        openDePejabatModal(pj);
-      });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const marginX = 14;
+    const centerX = pageWidth / 2;
+
+    const logoDataUrl = await ensureBanjarLogoDataUrl();
+    if (logoDataUrl) {
+      try {
+        doc.addImage(logoDataUrl, 'PNG', marginX + 2, 10, 15, 20);
+      } catch (_e) {}
+    }
+
+    let y = 14;
+    doc.setTextColor(17, 24, 39);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.text(kop.Baris_1 || 'PEMERINTAH KABUPATEN BANJAR', centerX, y, { align: 'center' });
+    y += 5;
+    doc.text(kop.Baris_2 || 'KECAMATAN MATARAMAN', centerX, y, { align: 'center' });
+    if (kop.Baris_3) {
+      y += 5.5;
+      doc.setFontSize(14);
+      doc.text(kop.Baris_3, centerX, y, { align: 'center' });
+    }
+    if (kop.Alamat) {
+      y += 4.5;
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(8.5);
+      doc.text(kop.Alamat, centerX, y, { align: 'center' });
+    }
+    if (kop.Kontak) {
+      y += 4;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.text(kop.Kontak, centerX, y, { align: 'center' });
+    }
+
+    y = Math.max(y + 3.5, 32);
+    doc.setDrawColor(17, 24, 39);
+    doc.setLineWidth(0.8);
+    doc.line(marginX, y, pageWidth - marginX, y);
+    doc.setLineWidth(0.25);
+    doc.line(marginX, y + 1.1, pageWidth - marginX, y + 1.1);
+
+    y += 7;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text(judul.toUpperCase(), centerX, y, { align: 'center' });
+    y += 4.5;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(55, 65, 81);
+    doc.text(`${filterSubtitle}  |  Tanggal: ${tanggalIndo}`, centerX, y, { align: 'center' });
+
+    const bodyRows = rows.map((p, idx) => [
+      idx + 1,
+      p.ID_PPKS || '-',
+      p.Nama || '-',
+      [p.Tempat_Lahir, p.Tanggal_Lahir].filter(Boolean).join(', ') || '-',
+      p.Desa || '-',
+      [p.Alamat, p.RT ? 'RT ' + p.RT : ''].filter(Boolean).join(' ') || '-',
+      p.Kelompok_PPKS || '-',
+      p.Jenis_PPKS || '-',
+      [p.Bantuan_Diterima, p.Bantuan_Lainnya].filter(Boolean).join(', ') || '-'
+    ]);
+
+    doc.autoTable({
+      startY: y + 4,
+      margin: { left: marginX, right: marginX },
+      theme: 'grid',
+      head: [['No', 'ID PPKS', 'Nama Warga', 'Tempat / Tgl Lahir', 'Desa', 'Alamat / RT', 'Kelompok PPKS', 'Jenis PPKS', 'Program Bantuan']],
+      body: bodyRows.length ? bodyRows : [['-', '-', 'Tidak ada data PPKS sesuai filter', '-', '-', '-', '-', '-', '-']],
+      styles: { fontSize: 7.5, cellPadding: 2.2, textColor: [17, 24, 39], lineColor: [55, 65, 81], lineWidth: 0.2 },
+      headStyles: { fillColor: [243, 244, 246], textColor: [17, 24, 39], fontStyle: 'bold', halign: 'center' },
+      columnStyles: { 0: { halign: 'center', cellWidth: 9 } },
+      didDrawPage: (data) => {
+        doc.setFontSize(7.5);
+        doc.setTextColor(107, 114, 128);
+        doc.text(`NaviSos Kecamatan Mataraman • Halaman ${data.pageNumber}`, marginX, pageHeight - 7);
+      }
     });
 
-    body.querySelectorAll('[data-de-del-pj]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const id = b.getAttribute('data-de-del-pj');
-        document.getElementById('confirm-message').textContent = 'Hapus data pejabat penanda tangan ini?';
-        AppState.confirmCallback = async () => {
-          try {
-            const res = await apiPost('deHapusPejabat', { pejabatId: id });
-            if (!res.success) throw new Error(res.message);
-            showToast(res.message, 'success');
-            await loadDocEngine(true);
-          } catch (err) {
-            showToast(err.message, 'error');
-          }
-        };
-        openModal('modal-confirm');
-      });
-    });
-    refreshIcons();
-  }
+    let signY = (doc.lastAutoTable ? doc.lastAutoTable.finalY : y + 20) + 10;
+    if (signY + 34 > pageHeight - 10) {
+      doc.addPage();
+      signY = 20;
+    }
+    const signCenterX = pageWidth - marginX - 35;
+    doc.setTextColor(17, 24, 39);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.text(`${tempatTtd}, ${tanggalIndo}`, signCenterX, signY, { align: 'center' });
+    doc.text(kop.Jabatan_TTD || '', signCenterX, signY + 4.5, { align: 'center' });
 
-  function openDePejabatModal(pj = null) {
-    document.getElementById('de-pj-modal-title').textContent = pj ? `Edit Pejabat — ${pj.nama}` : 'Tambah Pejabat Penanda Tangan';
-    document.getElementById('de-pj-id').value = pj ? pj.id : '';
-    document.getElementById('de-pj-nama').value = pj ? pj.nama : '';
-    document.getElementById('de-pj-gelar').value = pj ? pj.gelar : '';
-    document.getElementById('de-pj-jabatan').value = pj ? pj.jabatan : '';
-    document.getElementById('de-pj-nip').value = pj ? pj.nip : '';
-    document.getElementById('de-pj-cakupan').value = pj ? pj.cakupan : 'KECAMATAN';
-    document.getElementById('de-pj-desa').value = pj ? pj.desa : (AppState.desa[0]?.Nama_Desa || '');
-    document.getElementById('de-pj-email').value = pj ? pj.email : '';
-    document.getElementById('de-pj-spesimen').value = pj ? pj.spesimenId : '';
-    document.getElementById('de-pj-aktif').value = pj ? pj.aktif : 'AKTIF';
-    document.getElementById('wrap-de-pj-desa').classList.toggle('hidden', (pj ? pj.cakupan : 'KECAMATAN') !== 'DESA');
-    openModal('modal-de-pejabat');
-  }
+    const namaTtd = kop.Nama_TTD || '..........................................';
+    doc.setFont('helvetica', 'bold');
+    doc.text(namaTtd, signCenterX, signY + 23, { align: 'center' });
+    if (kop.NIP_TTD) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.text('NIP. ' + kop.NIP_TTD, signCenterX, signY + 27.5, { align: 'center' });
+    }
 
-  async function handleDePejabatSubmit(e) {
-    e.preventDefault();
-    const payload = {
-      id: document.getElementById('de-pj-id').value,
-      nama: document.getElementById('de-pj-nama').value.trim(),
-      gelar: document.getElementById('de-pj-gelar').value.trim(),
-      jabatan: document.getElementById('de-pj-jabatan').value.trim(),
-      nip: document.getElementById('de-pj-nip').value.trim(),
-      cakupan: document.getElementById('de-pj-cakupan').value,
-      desa: document.getElementById('de-pj-desa').value,
-      email: document.getElementById('de-pj-email').value.trim(),
-      spesimenId: document.getElementById('de-pj-spesimen').value.trim(),
-      aktif: document.getElementById('de-pj-aktif').value
-    };
-    closeModal('modal-de-pejabat');
-    try {
-      const res = await apiPost('deSimpanPejabat', payload);
-      if (!res.success) throw new Error(res.message);
-      showToast(res.message, 'success');
-      await loadDocEngine(true);
-    } catch (err) {
-      showToast(err.message, 'error');
+    const safeWilayah = wilayah.replace(/[^a-zA-Z0-9_-]+/g, '_');
+    const fileName = `Laporan_PPKS_${safeWilayah}_${meta.tanggalRaw}.pdf`;
+    doc.save(fileName);
+    showToast(`Laporan PDF (${rows.length} data, tanpa NIK) berhasil diunduh.`, 'success');
+
+    if (AppState.token) {
+      apiPost('logExport', { format: 'LAPORAN_PDF', count: rows.length }).catch(() => {});
     }
   }
 
-  function openDeSignModal(docId) {
-    const doc = AppState.docEngine.dokumen.find((x) => x.id === docId);
-    if (!doc) return;
-    const signers = (doc.penandatangan || []).filter((s) => s.status !== 'DISETUJUI');
-    if (!signers.length) {
-      showToast('Seluruh slot TTD sudah disetujui. Silakan Terbitkan PDF.', 'info');
+  function handleDownloadLaporanExcel() {
+    if (typeof window.XLSX === 'undefined') {
+      showToast('Pustaka Excel (SheetJS) belum siap. Muat ulang halaman.', 'error');
       return;
     }
-    document.getElementById('de-sign-doc-id').value = doc.id;
-    document.getElementById('de-sign-slot').innerHTML = signers.map((s) =>
-      `<option value="${s.slot}">Slot #${s.slot} — ${escapeHtml(s.nama)} (${escapeHtml(s.jabatan)})</option>`
-    ).join('');
-    document.getElementById('de-sign-catatan').value = '';
-    updateDeSignSlotInfo();
-    openModal('modal-de-sign');
-  }
 
-  function updateDeSignSlotInfo() {
-    const docId = document.getElementById('de-sign-doc-id').value;
-    const slotNum = Number(document.getElementById('de-sign-slot').value);
-    const doc = AppState.docEngine.dokumen.find((x) => x.id === docId);
-    const signer = doc ? (doc.penandatangan || []).find((s) => Number(s.slot) === slotNum) : null;
-    const box = document.getElementById('de-sign-pejabat-info');
-    if (box && signer) {
-      box.innerHTML = `<strong>${escapeHtml(signer.nama)}</strong><br>${escapeHtml(signer.jabatan)} &bull; NIP. ${escapeHtml(signer.nip || '-')}`;
+    const meta = buildReportMetadata();
+    const { kop, judul, filterSubtitle, rows, tempatTtd, tanggalIndo, wilayah } = meta;
+
+    const aoa = [];
+    aoa.push([kop.Baris_1 || 'PEMERINTAH KABUPATEN BANJAR']);
+    aoa.push([kop.Baris_2 || 'KECAMATAN MATARAMAN']);
+    if (kop.Baris_3) aoa.push([kop.Baris_3]);
+    if (kop.Alamat) aoa.push([kop.Alamat]);
+    if (kop.Kontak) aoa.push([kop.Kontak]);
+    aoa.push([]);
+    aoa.push([judul.toUpperCase()]);
+    aoa.push([`${filterSubtitle} | Tanggal: ${tanggalIndo}`]);
+    aoa.push([]);
+
+    const headerRowIdx = aoa.length;
+    aoa.push([
+      'No', 'ID PPKS', 'Nama Warga', 'Tempat Lahir', 'Tanggal Lahir',
+      'Desa', 'Alamat', 'RT', 'Kelompok PPKS', 'Jenis PPKS', 'Program Bantuan'
+    ]);
+
+    rows.forEach((p, idx) => {
+      aoa.push([
+        idx + 1,
+        p.ID_PPKS || '',
+        p.Nama || '',
+        p.Tempat_Lahir || '',
+        p.Tanggal_Lahir || '',
+        p.Desa || '',
+        p.Alamat || '',
+        p.RT || '',
+        p.Kelompok_PPKS || '',
+        p.Jenis_PPKS || '',
+        [p.Bantuan_Diterima, p.Bantuan_Lainnya].filter(Boolean).join(', ')
+      ]);
+    });
+
+    aoa.push([]);
+    aoa.push(['', '', '', '', '', '', '', '', `${tempatTtd}, ${tanggalIndo}`]);
+    aoa.push(['', '', '', '', '', '', '', '', kop.Jabatan_TTD || '']);
+    aoa.push([]);
+    aoa.push([]);
+    aoa.push(['', '', '', '', '', '', '', '', kop.Nama_TTD || '..........................................']);
+    if (kop.NIP_TTD) {
+      aoa.push(['', '', '', '', '', '', '', '', 'NIP. ' + kop.NIP_TTD]);
+    }
+
+    const ws = window.XLSX.utils.aoa_to_sheet(aoa);
+    const totalCols = 11;
+    ws['!merges'] = [];
+    for (let r = 0; r < headerRowIdx - 1; r++) {
+      if (aoa[r] && aoa[r].length === 1 && aoa[r][0]) {
+        ws['!merges'].push({ s: { r, c: 0 }, e: { r, c: totalCols - 1 } });
+      }
+    }
+    ws['!cols'] = [
+      { wch: 5 }, { wch: 11 }, { wch: 24 }, { wch: 15 }, { wch: 13 },
+      { wch: 18 }, { wch: 28 }, { wch: 7 }, { wch: 28 }, { wch: 24 }, { wch: 28 }
+    ];
+
+    const wb = window.XLSX.utils.book_new();
+    window.XLSX.utils.book_append_sheet(wb, ws, 'Laporan PPKS');
+    const safeWilayah = wilayah.replace(/[^a-zA-Z0-9_-]+/g, '_');
+    const fileName = `Laporan_PPKS_${safeWilayah}_${meta.tanggalRaw}.xlsx`;
+    window.XLSX.writeFile(wb, fileName);
+    showToast(`Laporan Excel (${rows.length} data, tanpa NIK) berhasil diunduh.`, 'success');
+
+    if (AppState.token) {
+      apiPost('logExport', { format: 'LAPORAN_EXCEL', count: rows.length }).catch(() => {});
     }
   }
-
-  async function handleDeSignSubmit(e) {
-    e.preventDefault();
-    const payload = {
-      dokumenId: document.getElementById('de-sign-doc-id').value,
-      slot: Number(document.getElementById('de-sign-slot').value),
-      catatan: document.getElementById('de-sign-catatan').value.trim()
-    };
-    closeModal('modal-de-sign');
-    try {
-      const res = await apiPost('deSetujuiTtd', payload);
-      if (!res.success) throw new Error(res.message);
-      showToast(res.message, 'success');
-      await loadDocEngine(true);
-    } catch (err) {
-      showToast(err.message, 'error');
-    }
-  }
-
   // ==========================================================================
   // MODAL, DRAWER, TOAST & ESCAPE HELPERS
   // ==========================================================================
