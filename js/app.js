@@ -117,6 +117,8 @@
   let pickerMarker = null;
   let pickerAccuracyCircle = null;
   let gpsWatchId = null;
+  let activeCameraStream = null;
+  let activeCameraFacing = 'environment';
   let charts = { donut: null, bar: null, area: null };
 
   // ==========================================================================
@@ -498,12 +500,22 @@
     document.getElementById('btn-reset-form').addEventListener('click', resetPPKSForm);
     document.getElementById('ppks-form').addEventListener('submit', handlePPKSSubmit);
 
-    // Photo dropzone & compression
+    // Photo dropzone, Galeri & Kamera HP + compression
     const dropzone = document.getElementById('photo-dropzone');
     const fileInput = document.getElementById('inp-foto-file');
-    dropzone.addEventListener('click', () => fileInput.click());
+    const cameraInput = document.getElementById('inp-foto-camera');
+    dropzone.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      fileInput.value = '';
+      fileInput.click();
+    });
     dropzone.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+      if (e.target.closest('button')) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        fileInput.value = '';
+        fileInput.click();
+      }
     });
     dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.style.borderColor = 'var(--primary)'; });
     dropzone.addEventListener('dragleave', () => { dropzone.style.borderColor = ''; });
@@ -515,6 +527,30 @@
     fileInput.addEventListener('change', (e) => {
       if (e.target.files && e.target.files[0]) processPhotoFile(e.target.files[0]);
     });
+    cameraInput?.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) processPhotoFile(e.target.files[0]);
+    });
+    document.getElementById('btn-photo-gallery')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      fileInput.value = '';
+      fileInput.click();
+    });
+    document.getElementById('btn-replace-gallery')?.addEventListener('click', () => {
+      fileInput.value = '';
+      fileInput.click();
+    });
+    document.getElementById('btn-photo-camera')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openPhotoCameraCapture();
+    });
+    document.getElementById('btn-replace-camera')?.addEventListener('click', () => {
+      openPhotoCameraCapture();
+    });
+    document.getElementById('btn-camera-switch')?.addEventListener('click', () => {
+      activeCameraFacing = activeCameraFacing === 'environment' ? 'user' : 'environment';
+      startCameraStream();
+    });
+    document.getElementById('btn-camera-capture')?.addEventListener('click', capturePhotoFromCamera);
     document.getElementById('btn-remove-photo').addEventListener('click', clearPhotoPreview);
 
     // Master Referensi
@@ -918,9 +954,12 @@
       section = 'dashboard';
     }
 
-    if (AppState.currentSection === 'input' && section !== 'input' && gpsWatchId !== null) {
-      navigator.geolocation.clearWatch(gpsWatchId);
-      gpsWatchId = null;
+    if (AppState.currentSection === 'input' && section !== 'input') {
+      if (gpsWatchId !== null) {
+        navigator.geolocation.clearWatch(gpsWatchId);
+        gpsWatchId = null;
+      }
+      stopCameraStream();
     }
     if (AppState.currentSection === 'peta' && section !== 'peta' && AppState.isMapFullscreen) {
       setMainMapFullscreen(false);
@@ -2783,7 +2822,7 @@
     if (r.longitude != null) document.getElementById('inp-lng').value = r.longitude;
 
     if (r.fotoUrl) {
-      document.getElementById('photo-preview-img').src = r.fotoUrl;
+      bindImgWithFallback(document.getElementById('photo-preview-img'), r.fotoUrl);
       document.getElementById('photo-dropzone').classList.add('hidden');
       document.getElementById('photo-preview-box').classList.remove('hidden');
     }
@@ -2846,10 +2885,93 @@
     });
   }
 
+  function isMobileCameraPreferred() {
+    const ua = navigator.userAgent || '';
+    if (/Android|iPhone|iPad|iPod/i.test(ua)) return true;
+    return navigator.maxTouchPoints > 1 && window.matchMedia && window.matchMedia('(max-width: 1024px)').matches;
+  }
+
+  function stopCameraStream() {
+    if (activeCameraStream) {
+      activeCameraStream.getTracks().forEach((track) => track.stop());
+      activeCameraStream = null;
+    }
+    const video = document.getElementById('camera-live-video');
+    if (video) video.srcObject = null;
+  }
+
+  async function startCameraStream() {
+    stopCameraStream();
+    const video = document.getElementById('camera-live-video');
+    const statusEl = document.getElementById('camera-status-msg');
+    if (!video || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+    if (statusEl) statusEl.textContent = 'Menghubungkan ke kamera...';
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: activeCameraFacing }, width: { ideal: 1280 }, height: { ideal: 960 } },
+        audio: false
+      });
+      activeCameraStream = stream;
+      video.srcObject = stream;
+      await video.play();
+      if (statusEl) statusEl.textContent = 'Arahkan kamera lalu klik Jepret Foto.';
+      return true;
+    } catch (_err) {
+      if (statusEl) statusEl.textContent = 'Kamera tidak dapat diakses dari browser.';
+      return false;
+    }
+  }
+
+  async function openPhotoCameraCapture() {
+    const cameraInput = document.getElementById('inp-foto-camera');
+    if (isMobileCameraPreferred() || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (cameraInput) {
+        cameraInput.value = '';
+        cameraInput.click();
+      }
+      return;
+    }
+    openModal('modal-camera');
+    const ok = await startCameraStream();
+    if (!ok) {
+      closeModal('modal-camera');
+      if (cameraInput) {
+        cameraInput.value = '';
+        cameraInput.click();
+      }
+    }
+  }
+
+  function capturePhotoFromCamera() {
+    const video = document.getElementById('camera-live-video');
+    if (!video || !video.videoWidth || !video.videoHeight) {
+      showToast('Kamera belum siap. Tunggu sebentar lalu coba lagi.', 'warning');
+      return;
+    }
+    const maxW = 800;
+    const scale = video.videoWidth > maxW ? maxW / video.videoWidth : 1;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+    AppState.pendingPhotoBase64 = dataUrl;
+    AppState.pendingPhotoRemoved = false;
+    document.getElementById('photo-preview-img').src = dataUrl;
+    document.getElementById('photo-dropzone').classList.add('hidden');
+    document.getElementById('photo-preview-box').classList.remove('hidden');
+    closeModal('modal-camera');
+    showToast('Foto berhasil diambil dari kamera.', 'success');
+  }
+
   function clearPhotoPreview() {
     AppState.pendingPhotoBase64 = '';
     AppState.pendingPhotoRemoved = true;
     document.getElementById('inp-foto-file').value = '';
+    const camInp = document.getElementById('inp-foto-camera');
+    if (camInp) camInp.value = '';
     document.getElementById('photo-preview-img').src = '';
     document.getElementById('photo-preview-box').classList.add('hidden');
     document.getElementById('photo-dropzone').classList.remove('hidden');
@@ -4077,6 +4199,7 @@
     if (el) el.classList.add('open');
   }
   function closeModal(id) {
+    if (id === 'modal-camera') stopCameraStream();
     const el = document.getElementById(id);
     if (el) el.classList.remove('open');
   }

@@ -1871,7 +1871,7 @@ html[data-theme="dark"] .leaflet-control-attribution {
   border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--bg-surface-soft);
-  padding: 20px;
+  padding: 18px 16px;
   text-align: center;
   cursor: pointer;
   transition: border-color 0.18s ease, background-color 0.18s ease;
@@ -1882,12 +1882,66 @@ html[data-theme="dark"] .leaflet-control-attribution {
   background: var(--bg-tint);
 }
 
+.photo-source-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.photo-source-btn {
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.photo-source-btn.gallery {
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-strong);
+  color: var(--text-primary);
+}
+
+.photo-source-btn.gallery:hover {
+  border-color: var(--primary);
+  background: var(--bg-tint);
+  color: var(--primary);
+}
+
+.photo-source-btn.camera {
+  background: var(--primary-gradient);
+  border: 1.5px solid transparent;
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px rgba(249, 115, 22, 0.26);
+}
+
+.photo-source-btn.camera:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(249, 115, 22, 0.34);
+}
+
 .photo-preview-box {
   position: relative;
   border-radius: var(--radius-md);
   overflow: hidden;
   border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface-soft);
+}
+
+.photo-preview-media {
   max-height: 210px;
+  overflow: hidden;
+  background: #0F172A;
 }
 
 .photo-preview-box img {
@@ -1895,6 +1949,42 @@ html[data-theme="dark"] .leaflet-control-attribution {
   max-height: 210px;
   object-fit: cover;
   display: block;
+}
+
+.photo-preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.camera-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #09090B;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#camera-live-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+@media (max-width: 420px) {
+  .photo-source-actions {
+    grid-template-columns: 1fr;
+  }
 }
 
 .form-sticky-footer {

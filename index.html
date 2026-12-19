@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 
   <!-- Design System -->
-  <link rel="stylesheet" href="css/style.css?v=20261219b" />
+  <link rel="stylesheet" href="css/style.css?v=20261219c" />
   <script>
     (function () {
       try {
@@ -787,18 +787,44 @@
                 <div class="form-group" style="margin-bottom:0;">
                   <label class="form-label" for="inp-foto-file">Foto Dokumentasi</label>
                   <input id="inp-foto-file" type="file" accept="image/*" class="hidden" />
-                  <div id="photo-dropzone" class="photo-dropzone" tabindex="0" role="button" aria-label="Klik atau seret foto dokumentasi ke sini">
+                  <input id="inp-foto-camera" type="file" accept="image/*" capture="environment" class="hidden" />
+                  <div id="photo-dropzone" class="photo-dropzone" tabindex="0" role="button" aria-label="Unggah atau ambil foto dokumentasi">
                     <div style="display:inline-flex;width:40px;height:40px;border-radius:12px;background:var(--bg-tint);color:var(--primary);align-items:center;justify-content:center;margin-bottom:8px;">
                       <i data-lucide="upload-cloud" style="width:20px;height:20px;"></i>
                     </div>
-                    <div style="font-weight:600;font-size:13px;">Klik atau seret foto ke sini</div>
+                    <div style="font-weight:600;font-size:13px;">Unggah atau Ambil Foto Dokumentasi</div>
                     <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Maks. lebar 800px, kompresi JPEG otomatis</div>
+                    <div class="photo-source-actions">
+                      <button type="button" id="btn-photo-gallery" class="photo-source-btn gallery">
+                        <i data-lucide="image" style="width:16px;height:16px;"></i>
+                        <span>Pilih dari Galeri</span>
+                      </button>
+                      <button type="button" id="btn-photo-camera" class="photo-source-btn camera">
+                        <i data-lucide="camera" style="width:16px;height:16px;"></i>
+                        <span>Ambil Kamera HP</span>
+                      </button>
+                    </div>
                   </div>
                   <div id="photo-preview-box" class="photo-preview-box hidden">
-                    <img id="photo-preview-img" alt="Pratinjau foto dokumentasi warga" src="" />
-                    <button type="button" id="btn-remove-photo" class="btn btn-danger btn-sm" style="position:absolute;top:10px;right:10px;">
-                      <i data-lucide="trash-2" style="width:14px;height:14px;"></i><span>Hapus Foto</span>
-                    </button>
+                    <div class="photo-preview-media">
+                      <img id="photo-preview-img" referrerpolicy="no-referrer" alt="Pratinjau foto dokumentasi warga" src="" />
+                    </div>
+                    <div class="photo-preview-toolbar">
+                      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                        <button type="button" id="btn-replace-gallery" class="btn btn-soft btn-sm">
+                          <i data-lucide="image" style="width:14px;height:14px;"></i>
+                          <span>Galeri</span>
+                        </button>
+                        <button type="button" id="btn-replace-camera" class="btn btn-primary btn-sm">
+                          <i data-lucide="camera" style="width:14px;height:14px;"></i>
+                          <span>Kamera HP</span>
+                        </button>
+                      </div>
+                      <button type="button" id="btn-remove-photo" class="btn btn-danger btn-sm">
+                        <i data-lucide="trash-2" style="width:14px;height:14px;"></i>
+                        <span>Hapus</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1499,6 +1525,37 @@
     </div>
   </div>
 
+  <!-- Live Camera Capture Modal (Desktop/Fallback) -->
+  <div id="modal-camera" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="camera-modal-title">
+    <div class="modal-panel modal-sm">
+      <div class="modal-header">
+        <h2 class="card-title" id="camera-modal-title">Ambil Foto Kamera</h2>
+        <button type="button" class="btn-icon" data-close-modal="modal-camera" aria-label="Tutup">
+          <i data-lucide="x" style="width:18px;height:18px;"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="camera-stage">
+          <video id="camera-live-video" autoplay playsinline muted></video>
+        </div>
+        <p id="camera-status-msg" class="form-hint" style="margin-top:8px;text-align:center;">Menghubungkan ke kamera...</p>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button type="button" id="btn-camera-switch" class="btn btn-soft btn-sm">
+          <i data-lucide="refresh-cw" style="width:14px;height:14px;"></i>
+          <span>Putar Kamera</span>
+        </button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-outline btn-sm" data-close-modal="modal-camera">Batal</button>
+          <button type="button" id="btn-camera-capture" class="btn btn-primary btn-sm">
+            <i data-lucide="camera" style="width:14px;height:14px;"></i>
+            <span>Jepret Foto</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <iframe id="rep-print-frame" title="Cetak Laporan NaviSos" class="rep-print-frame"></iframe>
 
   <!-- Toast Container -->
@@ -1515,6 +1572,6 @@
 
   <!-- App Config & Logic -->
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=20261219b"></script>
+  <script src="js/app.js?v=20261219c"></script>
 </body>
 </html>
