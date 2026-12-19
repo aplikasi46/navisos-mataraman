@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" fill="none">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18181B"/>
+      <stop offset="55%" stop-color="#27272A"/>
+      <stop offset="100%" stop-color="#9A3412"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="620" cy="140" r="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F97316" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#F97316" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg1)"/>
+  <rect width="800" height="500" fill="url(#glow1)"/>
+  <path d="M-20 110 C120 60 220 160 370 110 C520 60 640 150 820 95" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="2" stroke-dasharray="6 6"/>
+  <path d="M-20 260 C140 210 260 310 420 245 C580 180 680 280 820 220" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="2"/>
+  <path d="M-20 390 C150 340 310 430 480 370 C640 315 720 395 820 355" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="2" stroke-dasharray="8 6"/>
+  <rect x="64" y="64" width="672" height="372" rx="26" fill="#1F2028" fill-opacity="0.88" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5"/>
+  <rect x="96" y="96" width="380" height="308" rx="18" fill="#13141A" stroke="#FFFFFF" stroke-opacity="0.1"/>
+  <path d="M135 280 L205 215 L278 245 L345 170 L425 205" stroke="#F97316" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M160 345 L240 295 L320 325 L410 270" stroke="#22C55E" stroke-width="2.5" stroke-dasharray="5 5" stroke-linecap="round"/>
+  <circle cx="205" cy="215" r="9" fill="#F97316" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="278" cy="245" r="8" fill="#FBBF24" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="345" cy="170" r="10" fill="#22C55E" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="425" cy="205" r="8" fill="#F97316" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="240" cy="295" r="7" fill="#38BDF8" stroke="#FFFFFF" stroke-width="2"/>
+  <rect x="500" y="96" width="204" height="92" rx="16" fill="#272935" stroke="#F97316" stroke-opacity="0.4"/>
+  <text x="524" y="132" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="14" font-weight="600">CAKUPAN WILAYAH</text>
+  <text x="524" y="166" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="28" font-weight="700">15 Desa</text>
+  <rect x="500" y="206" width="204" height="92" rx="16" fill="#272935" stroke="#FFFFFF" stroke-opacity="0.1"/>
+  <text x="524" y="242" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="14" font-weight="600">KATEGORI PPKS</text>
+  <text x="524" y="276" fill="#FDBA74" font-family="Arial, sans-serif" font-size="28" font-weight="700">26 Jenis</text>
+  <rect x="500" y="316" width="204" height="88" rx="16" fill="#F97316"/>
+  <text x="524" y="352" fill="#FFF7ED" font-family="Arial, sans-serif" font-size="14" font-weight="600">PEMETAAN GPS</text>
+  <text x="524" y="384" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="22" font-weight="700">Real-Time</text>
+</svg>

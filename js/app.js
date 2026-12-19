@@ -43,6 +43,34 @@
 
   const KANTOR_KEC_COORDS = { lat: -3.32417864, lng: 114.96950095 };
 
+  const DEFAULT_LOGIN_SLIDES = [
+    {
+      defaultImg: 'assets/login-slide-1.svg',
+      defaultTitle: 'Pemetaan & Layanan Sosial Terpadu',
+      defaultSubtitle: 'Pantau sebaran penerima layanan sosial di 15 Desa Kecamatan Mataraman secara cepat dan akurat.'
+    },
+    {
+      defaultImg: 'assets/login-slide-2.svg',
+      defaultTitle: 'Verifikasi Lapangan Berbasis Titik GPS',
+      defaultSubtitle: 'Setiap data warga PPKS dilengkapi koordinat lokasi presisi dan dokumentasi foto lapangan.'
+    },
+    {
+      defaultImg: 'assets/login-slide-3.svg',
+      defaultTitle: 'Sinergi 15 Desa & Privasi NIK Terjaga',
+      defaultSubtitle: 'Akses terisolasi sesuai wilayah desa binaan dengan perlindungan penuh kerahasiaan data NIK.'
+    },
+    {
+      defaultImg: 'assets/login-slide-4.svg',
+      defaultTitle: 'Pemantauan 7 Program Bantuan Sosial',
+      defaultSubtitle: 'Lihat distribusi PKH, BPNT, BPJS APBN/APBD, RTLH, dan Sembako secara real-time di dashboard.'
+    },
+    {
+      defaultImg: 'assets/login-slide-5.svg',
+      defaultTitle: 'Laporan Resmi Ber-Kop Surat Desa',
+      defaultSubtitle: 'Cetak langsung laporan PPKS atau unduh format PDF dan Excel dengan Kop Surat masing-masing desa.'
+    }
+  ];
+
   // Application State
   const AppState = {
     token: null,
@@ -63,7 +91,15 @@
     },
     pendingPhotoBase64: '',
     pendingPhotoRemoved: false,
-    pendingLoginImgBase64: '',
+    loginCarousel: {
+      slides: [],
+      index: 0,
+      timer: null,
+      paused: false,
+      intervalMs: 5000
+    },
+    cfgSlidesDraft: [],
+    cfgActiveSlideIdx: 0,
     pendingPdfDoc: null,
     pendingPdfName: 'Laporan_NaviSos.pdf',
     confirmCallback: null,
@@ -122,7 +158,7 @@
       try {
         const slim = {
           ...payload,
-          config: payload.config ? { ...payload.config, LOGIN_IMAGE_URL: '' } : undefined
+          config: payload.config ? { ...payload.config, LOGIN_IMAGE_URL: '', LOGIN_SLIDES_JSON: '' } : undefined
         };
         window.localStorage.setItem(STORE_PREFIX + 'bootstrap', JSON.stringify(slim));
       } catch (__) {}
@@ -189,6 +225,9 @@
       if (res && res.success && res.config) {
         if (res.config.LOGIN_IMAGE_URL === undefined && AppState.config.LOGIN_IMAGE_URL) {
           res.config.LOGIN_IMAGE_URL = AppState.config.LOGIN_IMAGE_URL;
+        }
+        if (res.config.LOGIN_SLIDES_JSON === undefined && AppState.config.LOGIN_SLIDES_JSON) {
+          res.config.LOGIN_SLIDES_JSON = AppState.config.LOGIN_SLIDES_JSON;
         }
         AppState.config = { ...AppState.config, ...res.config };
         cachePublicConfig();
@@ -502,24 +541,106 @@
       renderLogTable();
     });
 
+    // Login Carousel Controls
+    document.getElementById('login-slider-prev')?.addEventListener('click', () => {
+      goToLoginSlide(AppState.loginCarousel.index - 1, true);
+    });
+    document.getElementById('login-slider-next')?.addEventListener('click', () => {
+      goToLoginSlide(AppState.loginCarousel.index + 1, true);
+    });
+    const loginSliderEl = document.getElementById('login-slider');
+    if (loginSliderEl) {
+      loginSliderEl.addEventListener('mouseenter', () => {
+        AppState.loginCarousel.paused = true;
+        loginSliderEl.classList.add('is-paused');
+        stopLoginCarouselTimer();
+      });
+      loginSliderEl.addEventListener('mouseleave', () => {
+        AppState.loginCarousel.paused = false;
+        loginSliderEl.classList.remove('is-paused');
+        const viewLogin = document.getElementById('view-login');
+        if (viewLogin && !viewLogin.classList.contains('hidden')) {
+          startLoginCarouselTimer();
+        }
+      });
+    }
+    const loginViewportEl = document.getElementById('login-slider-viewport');
+    if (loginViewportEl) {
+      let touchStartX = 0;
+      loginViewportEl.addEventListener('touchstart', (e) => {
+        touchStartX = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : 0;
+      }, { passive: true });
+      loginViewportEl.addEventListener('touchend', (e) => {
+        const touchEndX = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : 0;
+        const dx = touchEndX - touchStartX;
+        if (Math.abs(dx) > 40) {
+          goToLoginSlide(AppState.loginCarousel.index + (dx < 0 ? 1 : -1), true);
+        }
+      }, { passive: true });
+    }
+
     // Pengaturan (Admin Kecamatan Only)
     document.getElementById('config-form').addEventListener('submit', handleConfigSubmit);
-    document.getElementById('btn-cfg-pick-login-img').addEventListener('click', () => {
-      document.getElementById('cfg-login-img-file').click();
+    document.getElementById('btn-cfg-pick-slide-img')?.addEventListener('click', () => {
+      document.getElementById('cfg-slide-img-file')?.click();
     });
-    document.getElementById('cfg-login-img-file').addEventListener('change', (e) => {
-      if (e.target.files && e.target.files[0]) processLoginImageFile(e.target.files[0]);
+    document.getElementById('cfg-slide-img-file')?.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) processLoginSlideFile(e.target.files[0]);
     });
-    document.getElementById('btn-cfg-clear-login-img').addEventListener('click', () => {
-      AppState.pendingLoginImgBase64 = '';
-      document.getElementById('cfg-login-img-file').value = '';
-      document.getElementById('cfg-login-img-url').value = '';
-      updateCfgLoginImgPreview('');
-      showToast('Gambar dikembalikan ke default. Klik Simpan Konfigurasi untuk menerapkan.', 'info');
+    document.getElementById('btn-cfg-clear-slide-img')?.addEventListener('click', () => {
+      const idx = AppState.cfgActiveSlideIdx || 0;
+      if (AppState.cfgSlidesDraft[idx]) {
+        AppState.cfgSlidesDraft[idx].imgUrl = '';
+        AppState.cfgSlidesDraft[idx].imgBase64 = '';
+      }
+      const fileEl = document.getElementById('cfg-slide-img-file');
+      const urlEl = document.getElementById('cfg-slide-img-url');
+      if (fileEl) fileEl.value = '';
+      if (urlEl) urlEl.value = '';
+      updateCfgSlidePreview(idx);
+      renderCfgSlidesTabs();
+      showToast(`Foto Slide ${idx + 1} dikembalikan ke bawaan. Klik Simpan Konfigurasi untuk menerapkan.`, 'info');
     });
-    document.getElementById('cfg-login-img-url').addEventListener('input', (e) => {
-      AppState.pendingLoginImgBase64 = '';
-      updateCfgLoginImgPreview(e.target.value.trim());
+    document.getElementById('cfg-slide-img-url')?.addEventListener('input', (e) => {
+      const idx = AppState.cfgActiveSlideIdx || 0;
+      if (AppState.cfgSlidesDraft[idx]) {
+        AppState.cfgSlidesDraft[idx].imgBase64 = '';
+        AppState.cfgSlidesDraft[idx].imgUrl = e.target.value.trim();
+      }
+      updateCfgSlidePreview(idx);
+      renderCfgSlidesTabs();
+    });
+    document.getElementById('cfg-slide-active')?.addEventListener('change', (e) => {
+      const idx = AppState.cfgActiveSlideIdx || 0;
+      if (AppState.cfgSlidesDraft[idx]) {
+        AppState.cfgSlidesDraft[idx].active = Boolean(e.target.checked);
+      }
+      renderCfgSlidesTabs();
+    });
+    document.getElementById('cfg-slide-title')?.addEventListener('input', (e) => {
+      const idx = AppState.cfgActiveSlideIdx || 0;
+      if (AppState.cfgSlidesDraft[idx]) {
+        AppState.cfgSlidesDraft[idx].title = e.target.value;
+      }
+    });
+    document.getElementById('cfg-slide-subtitle')?.addEventListener('input', (e) => {
+      const idx = AppState.cfgActiveSlideIdx || 0;
+      if (AppState.cfgSlidesDraft[idx]) {
+        AppState.cfgSlidesDraft[idx].subtitle = e.target.value;
+      }
+    });
+    document.getElementById('btn-cfg-reset-slide-text')?.addEventListener('click', () => {
+      const idx = AppState.cfgActiveSlideIdx || 0;
+      const def = DEFAULT_LOGIN_SLIDES[idx] || DEFAULT_LOGIN_SLIDES[0];
+      if (AppState.cfgSlidesDraft[idx]) {
+        AppState.cfgSlidesDraft[idx].title = def.defaultTitle;
+        AppState.cfgSlidesDraft[idx].subtitle = def.defaultSubtitle;
+      }
+      const titleEl = document.getElementById('cfg-slide-title');
+      const subEl = document.getElementById('cfg-slide-subtitle');
+      if (titleEl) titleEl.value = def.defaultTitle;
+      if (subEl) subEl.value = def.defaultSubtitle;
+      showToast(`Teks Slide ${idx + 1} dikembalikan ke default.`, 'info');
     });
     document.getElementById('btn-add-user').addEventListener('click', () => openUserModal());
     document.getElementById('usr-role').addEventListener('change', (e) => {
@@ -701,6 +822,7 @@
   }
 
   function showAppShell() {
+    stopLoginCarouselTimer();
     document.getElementById('view-login').classList.add('hidden');
     document.getElementById('view-app').classList.remove('hidden');
     applyRoleGuards();
@@ -714,6 +836,7 @@
     document.getElementById('view-login').classList.remove('hidden');
     document.getElementById('login-password').value = '';
     applyBranding();
+    startLoginCarouselTimer();
     refreshPublicConfigQuietly();
   }
 
@@ -918,8 +1041,159 @@
       APP_NAME: AppState.config.APP_NAME || 'NaviSos',
       APP_SUBTITLE: AppState.config.APP_SUBTITLE || 'Navigasi Sosial Kecamatan Mataraman',
       LOGO_URL: AppState.config.LOGO_URL || '',
-      LOGIN_IMAGE_URL: AppState.config.LOGIN_IMAGE_URL || ''
+      LOGIN_IMAGE_URL: AppState.config.LOGIN_IMAGE_URL || '',
+      LOGIN_SLIDES_JSON: AppState.config.LOGIN_SLIDES_JSON || ''
     }));
+  }
+
+  function getNormalizedLoginSlides(cfg = AppState.config) {
+    let parsed = [];
+    if (cfg && cfg.LOGIN_SLIDES_JSON) {
+      try {
+        const arr = JSON.parse(cfg.LOGIN_SLIDES_JSON);
+        if (Array.isArray(arr)) parsed = arr;
+      } catch (_) {}
+    }
+    const legacyImg = String((cfg && cfg.LOGIN_IMAGE_URL) || '').trim();
+
+    return DEFAULT_LOGIN_SLIDES.map((def, idx) => {
+      const item = parsed[idx] || {};
+      let imgUrl = String(item.imgUrl || '').trim();
+      if (!parsed.length && idx === 0 && legacyImg) {
+        imgUrl = legacyImg;
+      }
+      return {
+        active: item.active !== false,
+        imgUrl,
+        imgBase64: '',
+        title: String(item.title || '').trim() || def.defaultTitle,
+        subtitle: String(item.subtitle || '').trim() || def.defaultSubtitle,
+        defaultImg: def.defaultImg,
+        defaultTitle: def.defaultTitle,
+        defaultSubtitle: def.defaultSubtitle
+      };
+    });
+  }
+
+  function stopLoginCarouselTimer() {
+    if (AppState.loginCarousel.timer) {
+      clearInterval(AppState.loginCarousel.timer);
+      AppState.loginCarousel.timer = null;
+    }
+  }
+
+  function restartLoginProgressBar() {
+    const bar = document.getElementById('login-slider-progress-bar');
+    if (!bar) return;
+    bar.classList.remove('is-running');
+    void bar.offsetWidth;
+    if ((AppState.loginCarousel.slides || []).length > 1) {
+      bar.classList.add('is-running');
+    }
+  }
+
+  function startLoginCarouselTimer() {
+    stopLoginCarouselTimer();
+    const viewLogin = document.getElementById('view-login');
+    if (!viewLogin || viewLogin.classList.contains('hidden')) return;
+    const total = (AppState.loginCarousel.slides || []).length;
+    if (total <= 1 || AppState.loginCarousel.paused) return;
+    restartLoginProgressBar();
+    AppState.loginCarousel.timer = setInterval(() => {
+      goToLoginSlide(AppState.loginCarousel.index + 1, false);
+    }, AppState.loginCarousel.intervalMs);
+  }
+
+  function goToLoginSlide(targetIdx, manual = false) {
+    const slides = AppState.loginCarousel.slides || [];
+    if (!slides.length) return;
+    const total = slides.length;
+    const idx = ((targetIdx % total) + total) % total;
+    AppState.loginCarousel.index = idx;
+
+    const track = document.getElementById('login-slider-track');
+    if (track) {
+      track.querySelectorAll('.login-slide-item').forEach((el, i) => {
+        el.classList.toggle('is-active', i === idx);
+      });
+    }
+
+    const dotsWrap = document.getElementById('login-slider-dots');
+    if (dotsWrap) {
+      dotsWrap.querySelectorAll('.login-slider-dot').forEach((dot, i) => {
+        const active = i === idx;
+        dot.classList.toggle('is-active', active);
+        dot.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+    }
+
+    const badge = document.getElementById('login-slider-badge');
+    if (badge) badge.textContent = `${idx + 1} / ${total}`;
+
+    const activeSlide = slides[idx];
+    const titleEl = document.getElementById('login-slide-title');
+    const subEl = document.getElementById('login-slide-sub');
+    const capEl = document.getElementById('login-slider-caption');
+    if (titleEl) titleEl.textContent = activeSlide.title;
+    if (subEl) subEl.textContent = activeSlide.subtitle;
+    if (capEl) {
+      capEl.classList.remove('is-animating');
+      void capEl.offsetWidth;
+      capEl.classList.add('is-animating');
+    }
+
+    restartLoginProgressBar();
+    if (manual) startLoginCarouselTimer();
+  }
+
+  function renderLoginCarousel() {
+    const track = document.getElementById('login-slider-track');
+    const dotsWrap = document.getElementById('login-slider-dots');
+    if (!track || !dotsWrap) return;
+
+    const allSlides = getNormalizedLoginSlides(AppState.config);
+    let activeSlides = allSlides.filter((s) => s.active !== false);
+    if (!activeSlides.length) activeSlides = [allSlides[0]];
+
+    AppState.loginCarousel.slides = activeSlides;
+    if (AppState.loginCarousel.index >= activeSlides.length) {
+      AppState.loginCarousel.index = 0;
+    }
+
+    track.innerHTML = '';
+    dotsWrap.innerHTML = '';
+
+    activeSlides.forEach((slide, i) => {
+      const item = document.createElement('div');
+      item.className = 'login-slide-item' + (i === AppState.loginCarousel.index ? ' is-active' : '');
+      const img = document.createElement('img');
+      img.alt = slide.title || `Slide ${i + 1}`;
+      img.setAttribute('referrerpolicy', 'no-referrer');
+      if (slide.imgUrl) {
+        bindImgWithFallback(img, slide.imgUrl, null, () => {
+          img.src = slide.defaultImg;
+        });
+      } else {
+        img.src = slide.defaultImg;
+      }
+      item.appendChild(img);
+      track.appendChild(item);
+
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'login-slider-dot' + (i === AppState.loginCarousel.index ? ' is-active' : '');
+      dot.setAttribute('role', 'tab');
+      dot.setAttribute('aria-label', `Tampilkan slide ${i + 1}`);
+      dot.setAttribute('aria-selected', i === AppState.loginCarousel.index ? 'true' : 'false');
+      dot.addEventListener('click', () => goToLoginSlide(i, true));
+      dotsWrap.appendChild(dot);
+    });
+
+    goToLoginSlide(AppState.loginCarousel.index, false);
+    const viewLogin = document.getElementById('view-login');
+    if (viewLogin && !viewLogin.classList.contains('hidden')) {
+      startLoginCarouselTimer();
+    }
   }
 
   function applyBranding() {
@@ -938,34 +1212,7 @@
       });
     }
 
-    const loginImgUrl = String(AppState.config.LOGIN_IMAGE_URL || '').trim();
-    const loginCard = document.querySelector('#view-login .login-card');
-    const visualPanel = document.getElementById('login-visual-panel');
-    const visualDef = document.getElementById('login-visual-default');
-    const visualCust = document.getElementById('login-visual-custom');
-    const customImg = document.getElementById('login-custom-img');
-
-    const showCustomLoginVisual = () => {
-      if (loginCard) loginCard.classList.add('has-custom-image');
-      if (visualPanel) visualPanel.classList.add('has-custom-image');
-      if (visualDef) visualDef.classList.add('hidden');
-      if (visualCust) visualCust.classList.remove('hidden');
-    };
-
-    const resetToDefaultLoginVisual = () => {
-      if (loginCard) loginCard.classList.remove('has-custom-image');
-      if (visualPanel) visualPanel.classList.remove('has-custom-image');
-      if (visualDef) visualDef.classList.remove('hidden');
-      if (visualCust) visualCust.classList.add('hidden');
-    };
-
-    if (loginImgUrl && customImg) {
-      showCustomLoginVisual();
-      bindImgWithFallback(customImg, loginImgUrl, showCustomLoginVisual, resetToDefaultLoginVisual);
-    } else {
-      bindImgWithFallback(customImg, '', null, resetToDefaultLoginVisual);
-    }
-
+    renderLoginCarousel();
     cachePublicConfig();
   }
 
@@ -2581,11 +2828,21 @@
     });
   }
 
-  function processLoginImageFile(file) {
-    compressImageFile(file, 1000, 0.82, false, (dataUrl) => {
-      AppState.pendingLoginImgBase64 = dataUrl;
-      updateCfgLoginImgPreview(dataUrl);
-      showToast('Gambar siap disimpan. Klik Simpan Konfigurasi untuk menerapkan.', 'info');
+  function processLoginSlideFile(file) {
+    const idx = AppState.cfgActiveSlideIdx || 0;
+    compressImageFile(file, 1100, 0.80, false, (dataUrl) => {
+      if (AppState.cfgSlidesDraft[idx]) {
+        AppState.cfgSlidesDraft[idx].imgBase64 = dataUrl;
+        AppState.cfgSlidesDraft[idx].imgUrl = '';
+        AppState.cfgSlidesDraft[idx].active = true;
+      }
+      const activeChk = document.getElementById('cfg-slide-active');
+      const urlInp = document.getElementById('cfg-slide-img-url');
+      if (activeChk) activeChk.checked = true;
+      if (urlInp) urlInp.value = '';
+      updateCfgSlidePreview(idx);
+      renderCfgSlidesTabs();
+      showToast(`Foto Slide ${idx + 1} siap disimpan. Klik Simpan Konfigurasi untuk menerapkan.`, 'info');
     });
   }
 
@@ -2911,39 +3168,108 @@
     `).join('');
   }
 
-  function updateCfgLoginImgPreview(src) {
-    const val = String(src || '').trim();
-    const box = document.getElementById('cfg-login-img-preview-box');
-    const img = document.getElementById('cfg-login-img-preview');
-    const empty = document.getElementById('cfg-login-img-empty');
-    const clearBtn = document.getElementById('btn-cfg-clear-login-img');
-    if (!box || !img || !empty || !clearBtn) return;
+  function syncCurrentCfgSlideFormToDraft() {
+    const idx = AppState.cfgActiveSlideIdx || 0;
+    const slot = AppState.cfgSlidesDraft[idx];
+    if (!slot) return;
+    const activeChk = document.getElementById('cfg-slide-active');
+    const urlInp = document.getElementById('cfg-slide-img-url');
+    const titleInp = document.getElementById('cfg-slide-title');
+    const subInp = document.getElementById('cfg-slide-subtitle');
+    if (activeChk) slot.active = Boolean(activeChk.checked);
+    if (urlInp && !slot.imgBase64) slot.imgUrl = urlInp.value.trim();
+    if (titleInp) slot.title = titleInp.value.trim() || slot.defaultTitle;
+    if (subInp) slot.subtitle = subInp.value.trim() || slot.defaultSubtitle;
+  }
 
-    const showEmpty = () => {
-      box.classList.add('hidden');
-      empty.classList.remove('hidden');
-      clearBtn.classList.add('hidden');
-    };
-
-    if (val) {
-      box.classList.remove('hidden');
-      empty.classList.add('hidden');
-      clearBtn.classList.remove('hidden');
-      bindImgWithFallback(img, val, null, showEmpty);
+  function updateCfgSlidePreview(idx) {
+    const slot = AppState.cfgSlidesDraft[idx];
+    const img = document.getElementById('cfg-slide-preview-img');
+    const status = document.getElementById('cfg-slide-status-text');
+    if (!slot || !img) return;
+    const src = slot.imgBase64 || slot.imgUrl || '';
+    if (src) {
+      bindImgWithFallback(img, src, () => {
+        if (status) {
+          status.textContent = slot.imgBase64
+            ? 'Foto baru siap diunggah saat Simpan Konfigurasi.'
+            : 'Menggunakan foto kustom tersimpan.';
+        }
+      }, () => {
+        img.src = slot.defaultImg;
+        if (status) status.textContent = 'URL gagal dimuat, menampilkan foto bawaan.';
+      });
     } else {
-      bindImgWithFallback(img, '', null, showEmpty);
+      img.src = slot.defaultImg;
+      if (status) status.textContent = 'Menggunakan visual bawaan slide ini.';
     }
+  }
+
+  function renderCfgSlidesTabs() {
+    const wrap = document.getElementById('cfg-slides-tabs');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    AppState.cfgSlidesDraft.forEach((slot, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cfg-slide-tab' +
+        (idx === AppState.cfgActiveSlideIdx ? ' active' : '') +
+        (slot.active === false ? ' is-off' : '');
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', idx === AppState.cfgActiveSlideIdx ? 'true' : 'false');
+
+      const thumb = document.createElement('img');
+      thumb.className = 'cfg-slide-thumb';
+      thumb.alt = `Foto ${idx + 1}`;
+      thumb.setAttribute('referrerpolicy', 'no-referrer');
+      const src = slot.imgBase64 || slot.imgUrl || '';
+      if (src) {
+        bindImgWithFallback(thumb, src, null, () => { thumb.src = slot.defaultImg; });
+      } else {
+        thumb.src = slot.defaultImg;
+      }
+
+      const lbl = document.createElement('span');
+      lbl.textContent = slot.active === false ? `Foto ${idx + 1} (Off)` : `Foto ${idx + 1}`;
+
+      btn.appendChild(thumb);
+      btn.appendChild(lbl);
+      btn.addEventListener('click', () => {
+        syncCurrentCfgSlideFormToDraft();
+        loadCfgSlideSlotToForm(idx);
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function loadCfgSlideSlotToForm(idx) {
+    AppState.cfgActiveSlideIdx = idx;
+    const slot = AppState.cfgSlidesDraft[idx];
+    if (!slot) return;
+
+    const slotTitle = document.getElementById('cfg-slide-slot-title');
+    if (slotTitle) slotTitle.textContent = `Foto Slide ${idx + 1} dari ${AppState.cfgSlidesDraft.length}`;
+    const activeChk = document.getElementById('cfg-slide-active');
+    if (activeChk) activeChk.checked = slot.active !== false;
+    const fileInp = document.getElementById('cfg-slide-img-file');
+    if (fileInp) fileInp.value = '';
+    const urlInp = document.getElementById('cfg-slide-img-url');
+    if (urlInp) urlInp.value = slot.imgUrl || '';
+    const titleInp = document.getElementById('cfg-slide-title');
+    if (titleInp) titleInp.value = slot.title || slot.defaultTitle;
+    const subInp = document.getElementById('cfg-slide-subtitle');
+    if (subInp) subInp.value = slot.subtitle || slot.defaultSubtitle;
+
+    updateCfgSlidePreview(idx);
+    renderCfgSlidesTabs();
   }
 
   function renderSettingsView() {
     document.getElementById('cfg-app-name').value = AppState.config.APP_NAME || 'NaviSos';
     document.getElementById('cfg-app-subtitle').value = AppState.config.APP_SUBTITLE || '';
     document.getElementById('cfg-logo-url').value = AppState.config.LOGO_URL || '';
-    document.getElementById('cfg-login-img-url').value = AppState.config.LOGIN_IMAGE_URL || '';
-    AppState.pendingLoginImgBase64 = '';
-    const fileInput = document.getElementById('cfg-login-img-file');
-    if (fileInput) fileInput.value = '';
-    updateCfgLoginImgPreview(AppState.config.LOGIN_IMAGE_URL || '');
+    AppState.cfgSlidesDraft = getNormalizedLoginSlides(AppState.config);
+    loadCfgSlideSlotToForm(AppState.cfgActiveSlideIdx || 0);
     document.getElementById('cfg-lat').value = AppState.config.KECAMATAN_LAT || String(KANTOR_KEC_COORDS.lat);
     document.getElementById('cfg-lng').value = AppState.config.KECAMATAN_LNG || String(KANTOR_KEC_COORDS.lng);
 
@@ -2994,14 +3320,29 @@
 
   async function handleConfigSubmit(e) {
     e.preventDefault();
+    syncCurrentCfgSlideFormToDraft();
+    const hasAnyActive = AppState.cfgSlidesDraft.some((s) => s.active !== false);
+    if (!hasAnyActive && AppState.cfgSlidesDraft[0]) {
+      AppState.cfgSlidesDraft[0].active = true;
+    }
+
     const submitBtn = document.querySelector('#config-form button[type="submit"]');
     const origBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+    const slidesPayload = AppState.cfgSlidesDraft.map((s) => ({
+      active: s.active !== false,
+      imgUrl: s.imgUrl || '',
+      imgBase64: s.imgBase64 || '',
+      title: s.title || s.defaultTitle,
+      subtitle: s.subtitle || s.defaultSubtitle
+    }));
+    const hasPendingUpload = slidesPayload.some((s) => Boolean(s.imgBase64));
+
     const payload = {
       APP_NAME: document.getElementById('cfg-app-name').value.trim(),
       APP_SUBTITLE: document.getElementById('cfg-app-subtitle').value.trim(),
       LOGO_URL: document.getElementById('cfg-logo-url').value.trim(),
-      LOGIN_IMAGE_URL: document.getElementById('cfg-login-img-url').value.trim(),
-      LOGIN_IMAGE_BASE64: AppState.pendingLoginImgBase64 || '',
+      LOGIN_IMAGE_URL: (slidesPayload[0] && slidesPayload[0].imgUrl) || '',
+      LOGIN_SLIDES: slidesPayload,
       KECAMATAN_LAT: document.getElementById('cfg-lat').value.trim(),
       KECAMATAN_LNG: document.getElementById('cfg-lng').value.trim()
     };
@@ -3013,27 +3354,37 @@
       const res = await apiPost('saveConfig', payload);
       if (!res.success) throw new Error(res.message);
 
-      const serverDidNotProcessImg = Boolean(payload.LOGIN_IMAGE_BASE64) && (!res.config || !res.config.LOGIN_IMAGE_URL);
+      const serverMissingSlides = !res.config || res.config.LOGIN_SLIDES_JSON === undefined;
+      const fallbackSlidesJson = JSON.stringify(slidesPayload.map((s) => ({
+        active: s.active,
+        imgUrl: s.imgBase64 || s.imgUrl,
+        title: s.title,
+        subtitle: s.subtitle
+      })));
       const savedCfg = res.config || {
         APP_NAME: payload.APP_NAME,
         APP_SUBTITLE: payload.APP_SUBTITLE,
         LOGO_URL: payload.LOGO_URL,
-        LOGIN_IMAGE_URL: serverDidNotProcessImg ? payload.LOGIN_IMAGE_BASE64 : payload.LOGIN_IMAGE_URL,
+        LOGIN_IMAGE_URL: payload.LOGIN_IMAGE_URL,
+        LOGIN_SLIDES_JSON: fallbackSlidesJson,
         KECAMATAN_LAT: payload.KECAMATAN_LAT,
         KECAMATAN_LNG: payload.KECAMATAN_LNG
       };
+      if (serverMissingSlides) {
+        savedCfg.LOGIN_SLIDES_JSON = fallbackSlidesJson;
+      }
 
       AppState.config = { ...AppState.config, ...savedCfg };
-      AppState.pendingLoginImgBase64 = '';
-      storeSet('bootstrap', JSON.stringify({
+      saveBootstrapCache({
         user: AppState.user, config: AppState.config, desa: AppState.desa,
-        referensi: AppState.referensi, ppks: AppState.ppks, logs: AppState.logs, users: AppState.users
-      }));
+        referensi: AppState.referensi, ppks: AppState.ppks, kopLaporan: AppState.kopLaporan,
+        logs: AppState.logs, users: AppState.users
+      });
       applyBranding();
       renderSettingsView();
 
-      if (serverDidNotProcessImg) {
-        showToast('Gambar tampil di browser ini, namun backend GAS belum versi baru. Deploy New Version Kode.gs agar tampil di semua perangkat.', 'warning');
+      if (serverMissingSlides && hasPendingUpload) {
+        showToast('Slide tampil di browser ini, namun backend GAS belum versi baru. Deploy New Version Kode.gs agar tersimpan di semua perangkat.', 'warning');
       } else {
         showToast(res.message, 'success');
       }

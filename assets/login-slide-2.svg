@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" fill="none">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="55%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#065F46"/>
+    </linearGradient>
+    <radialGradient id="glow2" cx="400" cy="240" r="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg2)"/>
+  <rect width="800" height="500" fill="url(#glow2)"/>
+  <circle cx="320" cy="245" r="165" stroke="#34D399" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="6 6"/>
+  <circle cx="320" cy="245" r="112" stroke="#34D399" stroke-opacity="0.35" stroke-width="1.5"/>
+  <circle cx="320" cy="245" r="58" fill="#10B981" fill-opacity="0.16" stroke="#34D399" stroke-width="2"/>
+  <path d="M320 185 C293 185 272 206 272 233 C272 269 320 315 320 315 C320 315 368 269 368 233 C368 206 347 185 320 185 Z" fill="#10B981"/>
+  <circle cx="320" cy="233" r="16" fill="#FFFFFF"/>
+  <rect x="460" y="108" width="266" height="284" rx="22" fill="#111827" fill-opacity="0.88" stroke="#FFFFFF" stroke-opacity="0.16"/>
+  <rect x="488" y="140" width="120" height="28" rx="14" fill="#064E3B"/>
+  <text x="506" y="159" fill="#6EE7B7" font-family="Arial, sans-serif" font-size="13" font-weight="700">GPS TERKUNCI</text>
+  <text x="488" y="206" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="22" font-weight="700">Verifikasi Lokasi</text>
+  <text x="488" y="232" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="14">Koordinat akurat rumah warga</text>
+  <rect x="488" y="262" width="210" height="44" rx="12" fill="#1F2937"/>
+  <text x="506" y="289" fill="#E5E7EB" font-family="monospace" font-size="14">-3.324178, 114.969500</text>
+  <rect x="488" y="322" width="210" height="40" rx="12" fill="#10B981"/>
+  <text x="536" y="347" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="14" font-weight="700">TERVERIFIKASI</text>
+</svg>

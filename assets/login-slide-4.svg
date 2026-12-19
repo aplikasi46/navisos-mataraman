@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" fill="none">
+  <defs>
+    <linearGradient id="bg4" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18181B"/>
+      <stop offset="60%" stop-color="#27272A"/>
+      <stop offset="100%" stop-color="#C2410C"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg4)"/>
+  <rect x="78" y="76" width="644" height="348" rx="26" fill="#14151B" fill-opacity="0.9" stroke="#FFFFFF" stroke-opacity="0.15"/>
+  <text x="116" y="126" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="22" font-weight="700">Sebaran 7 Program Bantuan Sosial</text>
+  <text x="116" y="152" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="14">PKH • BPNT • BPJS APBN • BPJS APBD • RTLH • Sembako • Lainnya</text>
+  <rect x="122" y="290" width="56" height="94" rx="10" fill="#F97316"/>
+  <rect x="206" y="240" width="56" height="144" rx="10" fill="#FB923C"/>
+  <rect x="290" y="205" width="56" height="179" rx="10" fill="#22C55E"/>
+  <rect x="374" y="255" width="56" height="129" rx="10" fill="#38BDF8"/>
+  <rect x="458" y="190" width="56" height="194" rx="10" fill="#FBBF24"/>
+  <rect x="542" y="275" width="56" height="109" rx="10" fill="#A855F7"/>
+  <rect x="626" y="310" width="56" height="74" rx="10" fill="#94A3B8"/>
+</svg>
