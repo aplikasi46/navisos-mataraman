@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 
   <!-- Design System -->
-  <link rel="stylesheet" href="css/style.css?v=20261219c" />
+  <link rel="stylesheet" href="css/style.css?v=20261219d" />
   <script>
     (function () {
       try {
@@ -687,7 +687,7 @@
                   <span class="field-error" id="err-inp-alamat"></span>
                 </div>
 
-                <div class="form-group" style="max-width:200px;margin-bottom:0;">
+                <div class="form-group form-group-rt">
                   <label class="form-label" for="inp-rt">RT (3 Digit, mis. 001)</label>
                   <input id="inp-rt" type="text" inputmode="numeric" maxlength="3" class="form-control" placeholder="001" />
                 </div>
@@ -732,9 +732,9 @@
                 </div>
 
                 <div class="form-group">
-                  <div class="form-label">
+                  <div class="form-label gps-field-head">
                     <span>Titik Koordinat GPS</span>
-                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                    <div class="gps-head-actions">
                       <button type="button" id="btn-get-gps" class="btn btn-soft btn-sm">
                         <i data-lucide="locate-fixed" style="width:14px;height:14px;"></i>
                         <span>Ambil GPS</span>
@@ -831,11 +831,11 @@
             </div>
 
             <div class="form-sticky-footer">
-              <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-muted);">
-                <i data-lucide="shield-check" style="width:16px;height:16px;color:var(--primary);"></i>
+              <div class="form-footer-note">
+                <i data-lucide="shield-check" style="width:16px;height:16px;color:var(--primary);flex-shrink:0;"></i>
                 <span>Pastikan data telah diverifikasi sebelum disimpan ke Google Sheets.</span>
               </div>
-              <div style="display:flex;align-items:center;gap:10px;">
+              <div class="form-footer-actions">
                 <button type="button" id="btn-reset-form" class="btn btn-outline">Batal / Reset</button>
                 <button type="submit" id="btn-submit-ppks" class="btn btn-primary">
                   <i data-lucide="save" style="width:16px;height:16px;"></i>
@@ -1572,6 +1572,6 @@
 
   <!-- App Config & Logic -->
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=20261219c"></script>
+  <script src="js/app.js?v=20261219d"></script>
 </body>
 </html>
