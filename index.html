@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 
   <!-- Design System -->
-  <link rel="stylesheet" href="css/style.css?v=20261219d" />
+  <link rel="stylesheet" href="css/style.css?v=20261219e" />
   <script>
     (function () {
       try {
@@ -1254,6 +1254,49 @@
             </div>
           </div>
 
+          <!-- Migrasi & Sinkronisasi Spreadsheet Lama -->
+          <div class="card mig-card" data-kecamatan-only="true">
+            <div class="card-head" style="flex-wrap:wrap;gap:12px;">
+              <div class="form-section-head" style="margin-bottom:0;padding-bottom:0;border-bottom:none;">
+                <div class="mini-stat-icon"><i data-lucide="database-backup" style="width:18px;height:18px;"></i></div>
+                <div>
+                  <h2 class="card-title">Migrasi &amp; Sinkronisasi Spreadsheet Lama</h2>
+                  <p class="card-subtitle">Impor &amp; delta-sync berbasis nama header (aman diulang, tidak menyentuh spreadsheet lama).</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="mig-source-id">URL atau ID Google Spreadsheet Lama</label>
+              <input id="mig-source-id" type="text" class="form-control" placeholder="Tempel URL atau ID Google Spreadsheet lama..." />
+            </div>
+
+            <div class="form-group">
+              <span class="form-label">Tab Data yang Disinkronkan</span>
+              <div class="mig-tabs-checks">
+                <label class="aid-pill-check"><input type="checkbox" id="mig-chk-data" value="Data_PPKS" checked /><span>Data_PPKS</span></label>
+                <label class="aid-pill-check"><input type="checkbox" id="mig-chk-desa" value="Master_Desa" checked /><span>Master_Desa</span></label>
+                <label class="aid-pill-check"><input type="checkbox" id="mig-chk-ref" value="Master_Referensi" checked /><span>Master_Referensi</span></label>
+                <label class="aid-pill-check"><input type="checkbox" id="mig-chk-kop" value="Kop_Laporan" checked /><span>Kop_Laporan</span></label>
+                <label class="aid-pill-check"><input type="checkbox" id="mig-chk-users" value="Users" checked /><span>Users</span></label>
+                <label class="aid-pill-check"><input type="checkbox" id="mig-chk-logs" value="Log_Aktivitas" checked /><span>Log_Aktivitas</span></label>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;">
+              <button type="button" id="btn-mig-scan" class="btn btn-soft btn-sm">
+                <i data-lucide="search-check" style="width:15px;height:15px;"></i>
+                <span>Pindai / Simulasi (Dry-Run)</span>
+              </button>
+              <button type="button" id="btn-mig-run" class="btn btn-primary btn-sm">
+                <i data-lucide="play" style="width:15px;height:15px;"></i>
+                <span>Jalankan Migrasi &amp; Delta-Sync</span>
+              </button>
+            </div>
+
+            <div id="mig-result-box" class="mig-result-box hidden"></div>
+          </div>
+
           <!-- Manajemen Akun Pengguna -->
           <div class="card">
             <div class="card-head">
@@ -1572,6 +1615,6 @@
 
   <!-- App Config & Logic -->
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=20261219d"></script>
+  <script src="js/app.js?v=20261219e"></script>
 </body>
 </html>

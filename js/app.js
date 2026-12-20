@@ -104,7 +104,12 @@
     pendingPdfName: 'Laporan_NaviSos.pdf',
     confirmCallback: null,
     kopLaporan: [],
-    banjarLogoDataUrl: ''
+    banjarLogoDataUrl: '',
+    dirtySections: new Set(['dashboard', 'data', 'master', 'dokumen', 'log', 'pengaturan']),
+    navSeq: 0,
+    lastSyncTs: 0,
+    lastApiMs: 0,
+    lastApiCached: false
   };
 
   // Map & Chart Handles
@@ -131,8 +136,28 @@
     restoreSessionOrLoadPublic();
   });
 
-  function refreshIcons() {
-    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+  function debounce(fn, ms = 120) {
+    let t = null;
+    return function (...args) {
+      clearTimeout(t);
+      t = setTimeout(() => fn.apply(this, args), ms);
+    };
+  }
+
+  function hashDataFast(obj) {
+    const s = JSON.stringify(obj || '');
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return h;
+  }
+
+  function refreshIcons(rootEl) {
+    if (!window.lucide || typeof window.lucide.createIcons !== 'function') return;
+    const scope = rootEl && rootEl.querySelector ? rootEl : document;
+    if (!scope.querySelector('[data-lucide]')) return;
+    if (rootEl && rootEl !== document) {
+      window.lucide.createIcons({ attrs: {}, nameAttr: 'data-lucide', root: rootEl });
+    } else {
       window.lucide.createIcons();
     }
   }
@@ -273,8 +298,21 @@
   }
 
   // ==========================================================================
-  // REST API CLIENT (GAS-PRO-API: text/plain;charset=utf-8 anti-CORS)
+  // REST API CLIENT (GAS-PRO-API + Scale Turbo 2: Retry, Sliding Token, _sesudah)
   // ==========================================================================
+  const READ_ACTIONS = new Set(['bootstrap', 'getPublicConfig', 'batch', 'migrasiPindai']);
+
+  function hangatkanServer(lingkup = 'app') {
+    if (!isGasConfigured()) return;
+    try {
+      const k = 'warm_' + lingkup;
+      const prev = Number(window.sessionStorage.getItem(k) || 0);
+      if (Date.now() - prev < 240000) return;
+      window.sessionStorage.setItem(k, String(Date.now()));
+      fetch(`${CFG.GAS_URL}?w=${encodeURIComponent(lingkup)}`, { mode: 'no-cors' }).catch(() => {});
+    } catch (_) {}
+  }
+
   async function apiGet(action, params = {}) {
     if (!isGasConfigured()) {
       throw new Error('GAS_URL pada js/config.js belum diisi URL Web App Google Apps Script.');
@@ -285,26 +323,62 @@
     return res.json();
   }
 
-  async function apiPost(action, data = {}) {
+  async function apiPost(action, data = {}, opts = {}, attempt = 0) {
     if (!isGasConfigured()) {
       throw new Error('GAS_URL di js/config.js belum diisi. Deploy Kode.gs terlebih dahulu.');
     }
-    const res = await fetch(CFG.GAS_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action,
-        token: AppState.token || '',
-        data
-      })
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
-    if (json && json.code === 'UNAUTHORIZED') {
-      handleForceLogout(json.message || 'Sesi berakhir. Silakan login kembali.');
-      throw new Error(json.message);
+    const bodyPayload = { ...(data || {}) };
+    if (opts && Array.isArray(opts.sesudah) && opts.sesudah.length) {
+      bodyPayload._sesudah = opts.sesudah;
     }
-    return json;
+
+    const ctrl = window.AbortController ? new AbortController() : null;
+    const timeoutId = setTimeout(() => { if (ctrl) ctrl.abort(); }, opts.timeoutMs || 45000);
+    const canRetry = READ_ACTIONS.has(action);
+
+    try {
+      const res = await fetch(CFG.GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action,
+          token: AppState.token || '',
+          data: bodyPayload
+        }),
+        redirect: 'follow',
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      clearTimeout(timeoutId);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+
+      if (json && json.tokenBaru) {
+        AppState.token = json.tokenBaru;
+        storeSet('token', json.tokenBaru);
+      }
+      if (json && json.ms != null) AppState.lastApiMs = Number(json.ms) || 0;
+      if (json) AppState.lastApiCached = Boolean(json.cached);
+
+      if (json && json.code === 'SERVER_BUSY' && attempt < 2) {
+        await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+        return apiPost(action, data, opts, attempt + 1);
+      }
+      if (json && json.code === 'UNAUTHORIZED') {
+        handleForceLogout(json.message || 'Sesi berakhir. Silakan login kembali.');
+        throw new Error(json.message);
+      }
+      return json;
+    } catch (err) {
+      clearTimeout(timeoutId);
+      if (canRetry && attempt < 2 && err && err.name !== 'AbortError' && !String(err.message || '').includes('Sesi')) {
+        await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+        return apiPost(action, data, opts, attempt + 1);
+      }
+      if (err && err.name === 'AbortError') {
+        throw new Error('Server tidak merespons (batas waktu). Silakan coba lagi.');
+      }
+      throw err;
+    }
   }
 
   function setSyncIndicator(syncing) {
@@ -317,14 +391,66 @@
     } else {
       textEl.textContent = 'Tersinkron';
       pillEl.className = 'pill-badge pill-mint hide-mobile';
+      if (AppState.lastApiMs > 0) {
+        pillEl.setAttribute('title', `Respons terakhir: ${AppState.lastApiMs} ms${AppState.lastApiCached ? ' (Cache L2)' : ''}`);
+      }
     }
   }
 
-  async function syncFromServer(silent = false) {
+  function applyServerSesudah(sesudahArr) {
+    if (!Array.isArray(sesudahArr) || !sesudahArr.length) return false;
+    const bootRes = sesudahArr[0];
+    if (bootRes && bootRes.success) {
+      hydrateState(bootRes);
+      saveBootstrapCache(bootRes);
+      applyRoleGuards();
+      renderAll();
+      return true;
+    }
+    return false;
+  }
+
+  let swrInFlight = false;
+  async function revalidasiSWRDiam() {
+    if (!AppState.token || swrInFlight || !isGasConfigured()) return;
+    swrInFlight = true;
+    try {
+      const prevHash = hashDataFast({
+        ppks: AppState.ppks,
+        desa: AppState.desa,
+        referensi: AppState.referensi,
+        kopLaporan: AppState.kopLaporan,
+        users: AppState.users,
+        logs: AppState.logs.slice(0, 30)
+      });
+      const res = await apiPost('bootstrap');
+      if (!res || !res.success) return;
+      const nextHash = hashDataFast({
+        ppks: res.ppks,
+        desa: res.desa,
+        referensi: res.referensi,
+        kopLaporan: res.kopLaporan,
+        users: res.users,
+        logs: (res.logs || []).slice(0, 30)
+      });
+      hydrateState(res);
+      saveBootstrapCache(res);
+      if (prevHash !== nextHash) {
+        applyRoleGuards();
+        renderAll();
+        if (AppState.currentSection === 'peta' && mainMap) renderMainMapMarkers();
+      }
+    } catch (_) {
+    } finally {
+      swrInFlight = false;
+    }
+  }
+
+  async function syncFromServer(silent = false, forceFresh = false) {
     if (!AppState.token) return;
     setSyncIndicator(true);
     try {
-      const res = await apiPost('bootstrap');
+      const res = await apiPost('bootstrap', forceFresh ? { _fresh: true } : {});
       if (!res.success) throw new Error(res.message);
       hydrateState(res);
       saveBootstrapCache(res);
@@ -350,6 +476,7 @@
     if (Array.isArray(payload.logs)) AppState.logs = payload.logs;
     if (Array.isArray(payload.users)) AppState.users = payload.users;
     if (Array.isArray(payload.kopLaporan)) AppState.kopLaporan = payload.kopLaporan;
+    AppState.lastSyncTs = Date.now();
   }
 
   // ==========================================================================
@@ -381,7 +508,7 @@
     document.getElementById('sidebar-btn-logout').addEventListener('click', handleLogout);
     document.getElementById('mobile-btn-logout').addEventListener('click', handleLogout);
 
-    // SPA Navigation buttons
+    // SPA Navigation buttons + Intent Pre-render (mouseover/touchstart/focusin)
     document.querySelectorAll('[data-nav]').forEach((el) => {
       el.addEventListener('click', () => {
         const target = el.getAttribute('data-nav');
@@ -389,6 +516,16 @@
         navigateTo(target);
         closeMobileDrawer();
       });
+    });
+    ['mouseover', 'touchstart', 'focusin'].forEach((evName) => {
+      document.addEventListener(evName, (e) => {
+        const navBtn = e.target.closest && e.target.closest('[data-nav]');
+        if (!navBtn) return;
+        const target = navBtn.getAttribute('data-nav');
+        if (target && AppState.dirtySections.has(target)) {
+          renderSectionByName(target);
+        }
+      }, { passive: true });
     });
 
     // Mobile drawer
@@ -398,16 +535,19 @@
       if (e.target.id === 'mobile-drawer') closeMobileDrawer();
     });
 
-    // Refresh sync
-    document.getElementById('btn-refresh-sync').addEventListener('click', () => syncFromServer(false));
+    // Refresh sync (_fresh: true melewati L2 cache bila sheet diedit manual)
+    document.getElementById('btn-refresh-sync').addEventListener('click', () => syncFromServer(false, true));
 
-    // Global Search -> jumps to Data PPKS or filters live
+    // Global Search -> jumps to Data PPKS or filters live (micro-debounce)
     const globalSearch = document.getElementById('global-search');
+    const debouncedDataRender = debounce(() => {
+      AppState.dataPage = 1;
+      renderDataTable();
+    }, 120);
     globalSearch.addEventListener('input', (e) => {
       const dataSearch = document.getElementById('data-search');
       if (dataSearch) dataSearch.value = e.target.value;
-      AppState.dataPage = 1;
-      if (AppState.currentSection === 'data') renderDataTable();
+      if (AppState.currentSection === 'data') debouncedDataRender();
     });
     globalSearch.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && AppState.currentSection !== 'data') {
@@ -416,11 +556,89 @@
     });
 
     // Data PPKS filters & add
-    ['data-search', 'data-filter-desa', 'data-filter-jenis', 'data-filter-bantuan'].forEach((id) => {
-      document.getElementById(id).addEventListener('input', () => {
+    document.getElementById('data-search').addEventListener('input', debouncedDataRender);
+    ['data-filter-desa', 'data-filter-jenis', 'data-filter-bantuan'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', () => {
         AppState.dataPage = 1;
         renderDataTable();
       });
+    });
+
+    // Event Delegation untuk Tabel PPKS & Pagination (0 listener baru per render)
+    document.getElementById('ppks-table-body')?.addEventListener('click', (e) => {
+      const photoBtn = e.target.closest('[data-photo-url]');
+      if (photoBtn) {
+        openPhotoPreviewModal(photoBtn.getAttribute('data-photo-url'), photoBtn.getAttribute('data-photo-name'));
+        return;
+      }
+      const viewBtn = e.target.closest('[data-view-id]');
+      if (viewBtn) {
+        openDetailModal(viewBtn.getAttribute('data-view-id'));
+        return;
+      }
+      const editBtn = e.target.closest('[data-edit-id]');
+      if (editBtn) {
+        startEditPPKS(editBtn.getAttribute('data-edit-id'));
+        return;
+      }
+      const delBtn = e.target.closest('[data-del-id]');
+      if (delBtn) {
+        confirmDeletePPKS(delBtn.getAttribute('data-del-id'));
+      }
+    });
+    document.getElementById('ppks-page-pills')?.addEventListener('click', (e) => {
+      const pBtn = e.target.closest('[data-page]');
+      if (!pBtn || pBtn.disabled) return;
+      const p = Number(pBtn.getAttribute('data-page'));
+      if (p >= 1) {
+        AppState.dataPage = p;
+        renderDataTable();
+      }
+    });
+
+    // Event Delegation untuk Tabel Master & Tabel Users
+    document.getElementById('master-table-body')?.addEventListener('click', (e) => {
+      const mapBtn = e.target.closest('[data-goto-desa-map]');
+      if (mapBtn) {
+        navigateToDesaOnMap(mapBtn.getAttribute('data-goto-desa-map'));
+        return;
+      }
+      const editDesaBtn = e.target.closest('[data-edit-desa]');
+      if (editDesaBtn) {
+        const item = AppState.desa.find((x) => String(x.Kode_Desa) === editDesaBtn.getAttribute('data-edit-desa'));
+        openMasterModal(item);
+        return;
+      }
+      const editRefBtn = e.target.closest('[data-edit-ref]');
+      if (editRefBtn) {
+        const item = AppState.referensi.find((x) => x.Kode_Ref === editRefBtn.getAttribute('data-edit-ref'));
+        openMasterModal(item);
+      }
+    });
+    document.getElementById('users-table-body')?.addEventListener('click', (e) => {
+      const editUserBtn = e.target.closest('[data-edit-user]');
+      if (editUserBtn) {
+        const usr = AppState.users.find((x) => x.userId === editUserBtn.getAttribute('data-edit-user'));
+        openUserModal(usr);
+        return;
+      }
+      const delUserBtn = e.target.closest('[data-del-user]');
+      if (delUserBtn) {
+        confirmDeleteUser(delUserBtn.getAttribute('data-del-user'));
+      }
+    });
+
+    // Migrasi Database Buttons
+    document.getElementById('btn-mig-scan')?.addEventListener('click', () => handleMigrasiAction(true));
+    document.getElementById('btn-mig-run')?.addEventListener('click', () => {
+      const src = (document.getElementById('mig-source-id')?.value || '').trim();
+      if (!src) {
+        showToast('Masukkan URL atau ID Google Spreadsheet lama terlebih dahulu.', 'warning');
+        return;
+      }
+      document.getElementById('confirm-message').textContent = 'Jalankan migrasi & sinkronisasi delta dari spreadsheet lama? Spreadsheet lama tidak akan diubah.';
+      AppState.confirmCallback = () => handleMigrasiAction(false);
+      openModal('modal-confirm');
     });
     document.getElementById('data-filter-kelompok').addEventListener('change', () => {
       populateFilterJenisDropdown('data-filter-kelompok', 'data-filter-jenis', 'Semua 26 Jenis');
@@ -873,6 +1091,7 @@
     document.getElementById('login-password').value = '';
     applyBranding();
     startLoginCarouselTimer();
+    hangatkanServer('login');
     refreshPublicConfigQuietly();
   }
 
@@ -942,8 +1161,43 @@
   }
 
   // ==========================================================================
-  // SPA ROUTER (0 ms)
+  // SPA ROUTER INSTAN (0 ms, Dirty-Section Lazy Render, SWR Latar)
   // ==========================================================================
+  function renderSectionByName(section) {
+    if (section === 'dashboard' && AppState.user) {
+      renderDashboard();
+    } else if (section === 'data') {
+      renderDataTable();
+    } else if (section === 'master') {
+      renderMasterTable();
+    } else if (section === 'dokumen') {
+      renderReportSection();
+    } else if (section === 'log') {
+      renderLogTable();
+    } else if (section === 'pengaturan' && AppState.user && AppState.user.role === 'ADMIN_KECAMATAN') {
+      renderSettingsView();
+    }
+    AppState.dirtySections.delete(section);
+  }
+
+  function scheduleIdlePrerender() {
+    const run = () => {
+      const candidates = ['data', 'master', 'log', 'dokumen'];
+      if (AppState.user && AppState.user.role === 'ADMIN_KECAMATAN') candidates.push('pengaturan');
+      for (let i = 0; i < candidates.length; i++) {
+        const s = candidates[i];
+        if (AppState.dirtySections.has(s) && s !== AppState.currentSection) {
+          renderSectionByName(s);
+        }
+      }
+    };
+    if (window.requestIdleCallback) {
+      window.requestIdleCallback(run, { timeout: 1500 });
+    } else {
+      setTimeout(run, 180);
+    }
+  }
+
   function navigateTo(section, skipDashRender = false) {
     if (AppState.user && AppState.user.role === 'TAMU' && section !== 'dashboard' && section !== 'peta') {
       showToast('Akun Tamu hanya diperbolehkan melihat Dashboard dan Peta Sebaran.', 'warning');
@@ -965,6 +1219,7 @@
       setMainMapFullscreen(false);
     }
 
+    const seq = ++AppState.navSeq;
     AppState.currentSection = section;
     storeSet('activeSection', section);
     document.documentElement.setAttribute('data-boot-section', section);
@@ -983,44 +1238,39 @@
     });
     document.documentElement.classList.remove('is-boot-restoring');
 
-    if (section === 'dashboard' && AppState.user && !skipDashRender) {
-      renderDashboard();
-    } else if (section === 'peta') {
-      requestAnimationFrame(() => initOrRefreshMainMap());
-      setTimeout(() => { if (mainMap) mainMap.invalidateSize(false); }, 180);
+    if (section === 'peta') {
+      requestAnimationFrame(() => {
+        if (seq !== AppState.navSeq) return;
+        initOrRefreshMainMap();
+      });
+      setTimeout(() => { if (mainMap && seq === AppState.navSeq) mainMap.invalidateSize(false); }, 140);
     } else if (section === 'input') {
-      requestAnimationFrame(() => initOrRefreshPickerMap());
-      setTimeout(() => { if (pickerMap) pickerMap.invalidateSize(false); }, 180);
-    } else if (section === 'data') {
-      renderDataTable();
-    } else if (section === 'master') {
-      renderMasterTable();
-    } else if (section === 'dokumen') {
-      renderReportSection();
-    } else if (section === 'log') {
-      renderLogTable();
-    } else if (section === 'pengaturan') {
-      renderSettingsView();
+      requestAnimationFrame(() => {
+        if (seq !== AppState.navSeq) return;
+        initOrRefreshPickerMap();
+      });
+      setTimeout(() => { if (pickerMap && seq === AppState.navSeq) pickerMap.invalidateSize(false); }, 140);
+    } else if (section === 'dashboard' && skipDashRender) {
+      AppState.dirtySections.delete('dashboard');
+    } else if (AppState.dirtySections.has(section) || section === 'dokumen') {
+      renderSectionByName(section);
+    }
+
+    if (AppState.token && AppState.lastSyncTs > 0 && (Date.now() - AppState.lastSyncTs > 45000)) {
+      revalidasiSWRDiam();
     }
   }
 
   // ==========================================================================
-  // RENDER ALL
+  // RENDER ALL (Render Section Aktif Seketika + Idle Pre-render Lainnya)
   // ==========================================================================
   function renderAll() {
     applyBranding();
     populateAllDropdowns();
-    renderDashboard();
-    renderDataTable();
-    renderMasterTable();
-    renderLogTable();
-    if (AppState.currentSection === 'dokumen') {
-      renderReportSection();
-    }
-    if (AppState.user && AppState.user.role === 'ADMIN_KECAMATAN') {
-      renderSettingsView();
-    }
+    AppState.dirtySections = new Set(['dashboard', 'data', 'master', 'dokumen', 'log', 'pengaturan']);
+    renderSectionByName(AppState.currentSection || 'dashboard');
     refreshIcons();
+    scheduleIdlePrerender();
   }
 
   function extractDriveFileId(url) {
@@ -2558,21 +2808,7 @@
       `;
     }).join('');
 
-    // Bind row action listeners
-    tbody.querySelectorAll('[data-photo-url]').forEach((b) => {
-      b.addEventListener('click', () => openPhotoPreviewModal(b.getAttribute('data-photo-url'), b.getAttribute('data-photo-name')));
-    });
-    tbody.querySelectorAll('[data-view-id]').forEach((b) => {
-      b.addEventListener('click', () => openDetailModal(b.getAttribute('data-view-id')));
-    });
-    tbody.querySelectorAll('[data-edit-id]').forEach((b) => {
-      b.addEventListener('click', () => startEditPPKS(b.getAttribute('data-edit-id')));
-    });
-    tbody.querySelectorAll('[data-del-id]').forEach((b) => {
-      b.addEventListener('click', () => confirmDeletePPKS(b.getAttribute('data-del-id')));
-    });
-
-    // Pagination
+    // Pagination (ditangani oleh event delegation #ppks-table-body & #ppks-page-pills)
     document.getElementById('ppks-page-info').textContent = `Menampilkan ${start + 1}–${Math.min(start + PAGE_SIZE, filtered.length)} dari ${filtered.length} data PPKS`;
     const pillsEl = document.getElementById('ppks-page-pills');
     const pills = [];
@@ -2586,12 +2822,6 @@
     }
     pills.push(`<button type="button" class="page-pill" ${AppState.dataPage === totalPages ? 'disabled' : ''} data-page="${AppState.dataPage + 1}">&rsaquo;</button>`);
     pillsEl.innerHTML = pills.join('');
-    pillsEl.querySelectorAll('[data-page]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const p = Number(b.getAttribute('data-page'));
-        if (p >= 1 && p <= totalPages) { AppState.dataPage = p; renderDataTable(); }
-      });
-    });
 
     refreshIcons();
   }
@@ -3175,15 +3405,6 @@
         </tr>
       `;
       }).join('');
-      body.querySelectorAll('[data-goto-desa-map]').forEach((b) => {
-        b.addEventListener('click', () => navigateToDesaOnMap(b.getAttribute('data-goto-desa-map')));
-      });
-      body.querySelectorAll('[data-edit-desa]').forEach((b) => {
-        b.addEventListener('click', () => {
-          const item = AppState.desa.find((x) => String(x.Kode_Desa) === b.getAttribute('data-edit-desa'));
-          openMasterModal(item);
-        });
-      });
     } else {
       const tipe = tab === 'BANTUAN' ? 'BANTUAN' : 'PPKS';
       head.innerHTML = `<tr><th>Kode</th><th>Kelompok</th><th>Nama Item</th><th>Status</th>${isKecamatan ? '<th style="text-align:right;">Aksi</th>' : ''}</tr>`;
@@ -3197,14 +3418,8 @@
           ${isKecamatan ? `<td style="text-align:right;"><button type="button" class="btn-action-icon btn-action-edit" data-edit-ref="${escapeHtml(r.Kode_Ref)}" aria-label="Edit ${escapeHtml(r.Nama_Item)}"><i data-lucide="pencil" style="width:15px;height:15px;"></i></button></td>` : ''}
         </tr>
       `).join('');
-      body.querySelectorAll('[data-edit-ref]').forEach((b) => {
-        b.addEventListener('click', () => {
-          const item = AppState.referensi.find((x) => x.Kode_Ref === b.getAttribute('data-edit-ref'));
-          openMasterModal(item);
-        });
-      });
     }
-    refreshIcons();
+    refreshIcons(body);
   }
 
   function openMasterModal(item = null) {
@@ -3244,10 +3459,12 @@
     };
     closeModal('modal-master');
     try {
-      const res = await apiPost('saveMaster', payload);
+      const res = await apiPost('saveMaster', payload, { sesudah: [['bootstrap', {}]] });
       if (!res.success) throw new Error(res.message);
       showToast(res.message, 'success');
-      await syncFromServer(true);
+      if (!applyServerSesudah(res.sesudah)) {
+        await syncFromServer(true);
+      }
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -3427,17 +3644,63 @@
       </tr>
     `;
     }).join('');
+    refreshIcons(document.getElementById('users-table-body'));
+  }
 
-    document.querySelectorAll('[data-edit-user]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const usr = AppState.users.find((x) => x.userId === b.getAttribute('data-edit-user'));
-        openUserModal(usr);
-      });
-    });
-    document.querySelectorAll('[data-del-user]').forEach((b) => {
-      b.addEventListener('click', () => confirmDeleteUser(b.getAttribute('data-del-user')));
-    });
-    refreshIcons();
+  async function handleMigrasiAction(dryRun) {
+    const sourceIdOrUrl = (document.getElementById('mig-source-id')?.value || '').trim();
+    if (!sourceIdOrUrl) {
+      showToast('URL atau ID Google Spreadsheet lama wajib diisi.', 'warning');
+      return;
+    }
+    const tabs = Array.from(document.querySelectorAll('.mig-tabs-checks input[type="checkbox"]:checked')).map((c) => c.value);
+    if (!tabs.length) {
+      showToast('Pilih minimal 1 tab untuk dipindai/dimigrasi.', 'warning');
+      return;
+    }
+
+    const scanBtn = document.getElementById('btn-mig-scan');
+    const runBtn = document.getElementById('btn-mig-run');
+    const box = document.getElementById('mig-result-box');
+    if (scanBtn) scanBtn.disabled = true;
+    if (runBtn) runBtn.disabled = true;
+    setSyncIndicator(true);
+
+    try {
+      const res = await apiPost(dryRun ? 'migrasiPindai' : 'migrasiJalankan', { sourceIdOrUrl, tabs, dryRun });
+      if (!res.success) throw new Error(res.message || 'Proses migrasi gagal.');
+
+      if (box) {
+        const rowsHtml = (res.results || []).map((r) => `
+          <tr>
+            <td><strong>${escapeHtml(r.sheet)}</strong></td>
+            <td>${r.found ? '<span class="badge badge-mint">Ditemukan</span>' : '<span class="badge badge-neutral">Tidak Ada</span>'}</td>
+            <td class="tabular-nums">${Number(r.sourceCount || 0)}</td>
+            <td class="tabular-nums" style="color:var(--success-text);font-weight:600;">+${Number(r.inserted || 0)}</td>
+            <td class="tabular-nums" style="color:var(--info-text);font-weight:600;">${Number(r.updated || 0)}</td>
+            <td class="tabular-nums">${Number(r.skipped || 0)}</td>
+          </tr>
+        `).join('');
+        box.innerHTML = `
+          <div class="mig-result-summary">${escapeHtml(res.dryRun ? 'Hasil Simulasi (Dry-Run)' : 'Hasil Migrasi & Delta-Sync')} — Sumber: ${escapeHtml(res.sourceName || '-')}</div>
+          <table class="navisos-table" style="font-size:12.5px;">
+            <thead><tr><th>Tab</th><th>Status</th><th>Baris Sumber</th><th>Ditambah</th><th>Diperbarui</th><th>Dilewati</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        `;
+        box.classList.remove('hidden');
+      }
+      showToast(res.message, 'success');
+      if (!dryRun) {
+        await syncFromServer(true, true);
+      }
+    } catch (err) {
+      showToast(err.message || 'Gagal menjalankan migrasi.', 'error');
+    } finally {
+      if (scanBtn) scanBtn.disabled = false;
+      if (runBtn) runBtn.disabled = false;
+      setSyncIndicator(false);
+    }
   }
 
   async function handleConfigSubmit(e) {
@@ -3590,14 +3853,16 @@
     };
     closeModal('modal-user');
     try {
-      const res = await apiPost('saveUser', payload);
+      const res = await apiPost('saveUser', payload, { sesudah: [['bootstrap', {}]] });
       if (!res.success) throw new Error(res.message);
       if (AppState.user && payload.userId && payload.userId === AppState.user.userId && role !== 'ADMIN_DESA') {
         AppState.user.latAkun = parsedLat;
         AppState.user.lngAkun = parsedLng;
       }
       showToast(res.message, 'success');
-      await syncFromServer(true);
+      if (!applyServerSesudah(res.sesudah)) {
+        await syncFromServer(true);
+      }
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -3609,10 +3874,12 @@
     document.getElementById('confirm-message').textContent = `Hapus akun "${u.username}" (${u.desaBinaan})?`;
     AppState.confirmCallback = async () => {
       try {
-        const res = await apiPost('deleteUser', { userId });
+        const res = await apiPost('deleteUser', { userId }, { sesudah: [['bootstrap', {}]] });
         if (!res.success) throw new Error(res.message);
         showToast(res.message, 'success');
-        await syncFromServer(true);
+        if (!applyServerSesudah(res.sesudah)) {
+          await syncFromServer(true);
+        }
       } catch (err) {
         showToast(err.message, 'error');
       }
